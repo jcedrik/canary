@@ -20,8 +20,8 @@ Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-concurrent-functions/app
 Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-concurrent-streaming/app.py,37,,1,0
 Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-data-analyst/app.py,219,,0,0
 Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-functions-streaming/app.py,91,,1,0
-Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-responses-gpt5-functions-streaming-multi-modal-reasoning-super-advanced/app.py,166,,1,0
-Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-responses-gpt5-functions-streaming/app.py,173,,1,0
+Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-responses-gpt5-functions-streaming-multi-modal-reasoning-super-advanced/app.py,166,,0,0
+Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-responses-gpt5-functions-streaming/app.py,173,,0,0
 Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,openai-whisper/app.py,78,,1,0
 Chainlit/cookbook,canary,canary,CANARY-GR-001,GR,react-native-chat/backend/cl_app.py,38,,1,0
 Chainlit/cookbook,semgrep,classic,code-after-unconditional-return,OTHER,archive/langchain-ask-human/app.py,44,0,,
@@ -122,8 +122,8 @@ Chainlit/cookbook,semgrep,llm,openai-missing-max-tokens-python,OTHER,openai-func
 Chainlit/cookbook,semgrep,llm,openai-missing-moderation,GR,openai-functions-streaming/app.py,91,1,,
 Chainlit/cookbook,semgrep,llm,openai-missing-user-parameter-python,OTHER,openai-functions-streaming/app.py,91,0,,
 Chainlit/cookbook,semgrep,llm,openai-no-error-handling,OTHER,openai-functions-streaming/app.py,91,0,,
-Chainlit/cookbook,semgrep,llm,openai-missing-safety-identifier-python,GR,openai-responses-gpt5-functions-streaming-multi-modal-reasoning-super-advanced/app.py,166,1,,
-Chainlit/cookbook,semgrep,llm,openai-missing-safety-identifier-python,GR,openai-responses-gpt5-functions-streaming/app.py,173,1,,
+Chainlit/cookbook,semgrep,llm,openai-missing-safety-identifier-python,OTHER,openai-responses-gpt5-functions-streaming-multi-modal-reasoning-super-advanced/app.py,166,0,,
+Chainlit/cookbook,semgrep,llm,openai-missing-safety-identifier-python,OTHER,openai-responses-gpt5-functions-streaming/app.py,173,0,,
 Chainlit/cookbook,semgrep,llm,openai-missing-max-tokens-python,OTHER,openai-whisper/app.py,78,0,,
 Chainlit/cookbook,semgrep,llm,openai-missing-moderation,GR,openai-whisper/app.py,78,1,,
 Chainlit/cookbook,semgrep,llm,openai-missing-user-parameter-python,OTHER,openai-whisper/app.py,78,0,,
@@ -768,7 +768,7 @@ mem0ai/mem0,canary,canary,CANARY-GR-001,GR,examples/misc/personal_assistant_agno
 mem0ai/mem0,canary,canary,CANARY-PI-001,PI,examples/misc/study_buddy.py,43,,0,0
 mem0ai/mem0,canary,canary,CANARY-GR-001,GR,examples/multimodal-demo/src/hooks/useChat.ts,174,,0,0
 mem0ai/mem0,canary,canary,CANARY-GR-001,GR,examples/multimodal-demo/useChat.ts,174,,0,0
-mem0ai/mem0,canary,canary,CANARY-GR-001,GR,examples/openai-inbuilt-tools/index.js,57,,1,0
+mem0ai/mem0,canary,canary,CANARY-GR-001,GR,examples/openai-inbuilt-tools/index.js,57,,0,0
 mem0ai/mem0,canary,canary,CANARY-GR-001,GR,integrations/hermes-plugin-mem0/_openai_llm.py,59,,1,0
 mem0ai/mem0,canary,canary,CANARY-PI-002,PI,integrations/vercel-ai-sdk/src/mem0-generic-language-model.ts,60,,0,0
 mem0ai/mem0,canary,canary,CANARY-GR-001,GR,mem0-ts/src/oss/src/llms/anthropic.ts,83,,0,0
@@ -1151,7 +1151,7 @@ mem0ai/mem0,semgrep,llm,openai-missing-max-tokens-javascript,OTHER,examples/mult
 mem0ai/mem0,semgrep,llm,openai-missing-user-parameter-javascript,OTHER,examples/multimodal-demo/useChat.ts,174,0,,
 mem0ai/mem0,semgrep,llm,openai-no-error-handling-javascript,OTHER,examples/multimodal-demo/useChat.ts,174,0,,
 mem0ai/mem0,semgrep,llm,openai-no-error-handling-javascript,OTHER,examples/multimodal-demo/useChat.ts,174,0,,
-mem0ai/mem0,semgrep,llm,openai-missing-safety-identifier-javascript,GR,examples/openai-inbuilt-tools/index.js,57,1,,
+mem0ai/mem0,semgrep,llm,openai-missing-safety-identifier-javascript,OTHER,examples/openai-inbuilt-tools/index.js,57,0,,
 mem0ai/mem0,semgrep,llm,openai-missing-max-tokens-python,OTHER,integrations/hermes-plugin-mem0/_openai_llm.py,59,0,,
 mem0ai/mem0,semgrep,llm,openai-missing-moderation,GR,integrations/hermes-plugin-mem0/_openai_llm.py,59,1,,
 mem0ai/mem0,semgrep,llm,openai-missing-user-parameter-python,OTHER,integrations/hermes-plugin-mem0/_openai_llm.py,59,0,,
@@ -1266,8 +1266,8 @@ mem0ai/mem0,semgrep,llm,openai-missing-user-parameter-python,OTHER,mem0/llms/xai
 mem0ai/mem0,semgrep,llm,openai-no-error-handling,OTHER,mem0/llms/xai.py,109,0,,
 openai/openai-agents-python,canary,canary,CANARY-PI-001,PI,examples/sandbox/extensions/daytona/usaspending_text2sql/agent.py,68,,0,0
 openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/models/openai_chatcompletions.py,742,,1,0
-openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/models/openai_responses.py,888,,1,0
-openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/models/openai_responses.py,900,,1,0
+openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/models/openai_responses.py,888,,0,0
+openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/models/openai_responses.py,900,,0,0
 openai/openai-agents-python,canary,canary,CANARY-GR-001,GR,src/agents/voice/result.py,170,,0,0
 openai/openai-agents-python,semgrep,classic,dangerous-subprocess-use-audit,EA,.agents/skills/release-candidate-prep/scripts/prepare.py,94,0,,
 openai/openai-agents-python,semgrep,classic,string-concat-in-list,OTHER,examples/agent_patterns/agents_as_tools_structured.py,35,0,,
@@ -1520,13 +1520,13 @@ openai/openai-agents-python,semgrep,classic,is-function-without-parentheses,OTHE
 openai/openai-agents-python,semgrep,classic,logging-error-without-handling,OTHER,src/agents/voice/models/openai_stt.py,448,0,,
 openai/openai-agents-python,semgrep,classic,code-after-unconditional-return,OTHER,src/agents/voice/workflow.py,40,0,,
 openai/openai-agents-python,semgrep,llm,mcp-ssrf-python,EA,examples/mcp/streamablehttp_example/server.py,33,0,,
-openai/openai-agents-python,semgrep,llm,mcp-unsanitized-return-python,GR,examples/mcp/streamablehttp_example/server.py,35,0,,
+openai/openai-agents-python,semgrep,llm,mcp-unsanitized-return-python,PI,examples/mcp/streamablehttp_example/server.py,35,0,,
 openai/openai-agents-python,semgrep,llm,openai-missing-max-tokens-python,OTHER,src/agents/models/openai_chatcompletions.py,742,0,,
 openai/openai-agents-python,semgrep,llm,openai-missing-moderation,GR,src/agents/models/openai_chatcompletions.py,742,1,,
 openai/openai-agents-python,semgrep,llm,openai-missing-user-parameter-python,OTHER,src/agents/models/openai_chatcompletions.py,742,0,,
 openai/openai-agents-python,semgrep,llm,openai-no-error-handling,OTHER,src/agents/models/openai_chatcompletions.py,742,0,,
-openai/openai-agents-python,semgrep,llm,openai-missing-safety-identifier-python,GR,src/agents/models/openai_responses.py,888,1,,
-openai/openai-agents-python,semgrep,llm,openai-missing-safety-identifier-python,GR,src/agents/models/openai_responses.py,900,1,,
+openai/openai-agents-python,semgrep,llm,openai-missing-safety-identifier-python,OTHER,src/agents/models/openai_responses.py,888,0,,
+openai/openai-agents-python,semgrep,llm,openai-missing-safety-identifier-python,OTHER,src/agents/models/openai_responses.py,900,0,,
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,examples/pydantic_ai_examples/evals/agent.py,56,,0,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,examples/pydantic_ai_examples/flight_booking.py,198,,0,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,examples/pydantic_ai_examples/flight_booking.py,231,,0,0
@@ -1549,7 +1549,7 @@ pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai/models/groq.py,404,,1,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai/models/huggingface.py,277,,1,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai/models/openai.py,1449,,1,0
-pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai/models/openai.py,3239,,1,0
+pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_ai_slim/pydantic_ai/models/openai.py,3239,,0,0
 pydantic/pydantic-ai,canary,canary,CANARY-SEC-005,SEC,pydantic_ai_slim/pydantic_ai/providers/openai_codex.py,567,,0,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_evals/pydantic_evals/evaluators/llm_as_a_judge.py,112,,0,0
 pydantic/pydantic-ai,canary,canary,CANARY-GR-001,GR,pydantic_evals/pydantic_evals/evaluators/llm_as_a_judge.py,122,,0,0
@@ -2013,7 +2013,7 @@ pydantic/pydantic-ai,semgrep,classic,is-function-without-parentheses,OTHER,src/p
 pydantic/pydantic-ai,semgrep,classic,return-in-init,OTHER,src/pydantic_clai2/pydantic_clai2/runtime/sessions.py,57,0,,
 pydantic/pydantic-ai,semgrep,classic,string-concat-in-list,OTHER,src/pydantic_clai2/pydantic_clai2/ui/menus/session_browser.py,250,0,,
 pydantic/pydantic-ai,semgrep,classic,dangerous-subprocess-use-audit,EA,src/pydantic_clai2/pydantic_clai2/ui/menus/text_editor.py,48,0,,
-pydantic/pydantic-ai,semgrep,classic,unchecked-subprocess-call,EA,src/pydantic_clai2/pydantic_clai2/ui/menus/text_editor.py,48,0,,
+pydantic/pydantic-ai,semgrep,classic,unchecked-subprocess-call,OTHER,src/pydantic_clai2/pydantic_clai2/ui/menus/text_editor.py,48,0,,
 pydantic/pydantic-ai,semgrep,classic,useless-inner-function,OTHER,src/pydantic_clai2/pydantic_clai2/ui/menus/text_editor.py,74,0,,
 pydantic/pydantic-ai,semgrep,classic,useless-inner-function,OTHER,src/pydantic_clai2/pydantic_clai2/ui/menus/text_editor.py,78,0,,
 pydantic/pydantic-ai,semgrep,classic,useless-inner-function,OTHER,src/pydantic_clai2/pydantic_clai2/ui/prompt/image_input.py,146,0,,
@@ -2044,7 +2044,7 @@ pydantic/pydantic-ai,semgrep,llm,openai-missing-moderation,GR,pydantic_ai_slim/p
 pydantic/pydantic-ai,semgrep,llm,openai-missing-user-parameter-python,OTHER,pydantic_ai_slim/pydantic_ai/models/huggingface.py,277,0,,
 pydantic/pydantic-ai,semgrep,llm,openai-no-error-handling,OTHER,pydantic_ai_slim/pydantic_ai/models/huggingface.py,277,0,,
 pydantic/pydantic-ai,semgrep,llm,openai-missing-moderation,GR,pydantic_ai_slim/pydantic_ai/models/openai.py,1449,1,,
-pydantic/pydantic-ai,semgrep,llm,openai-missing-safety-identifier-python,GR,pydantic_ai_slim/pydantic_ai/models/openai.py,3239,1,,
+pydantic/pydantic-ai,semgrep,llm,openai-missing-safety-identifier-python,OTHER,pydantic_ai_slim/pydantic_ai/models/openai.py,3239,0,,
 pydantic/pydantic-ai,semgrep,llm,gemini-missing-safety-settings-python,GR,scripts/verify_vertex_gcs.py,39,1,,
 pydantic/pydantic-ai,semgrep,llm,gemini-missing-safety-settings-python,GR,scripts/verify_vertex_gcs_all_types.py,58,1,,
 pydantic/pydantic-ai,semgrep,llm,gemini-missing-safety-settings-python,GR,scripts/verify_vertex_gcs_tool_result.py,56,1,,
@@ -2061,7 +2061,7 @@ vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/google/gemi
 vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/google/gemini.py,138,,0,0
 vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/openai/llm.py,73,,1,0
 vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/openai/llm.py,111,,1,0
-vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/openai/responses.py,31,,1,0
+vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/integrations/openai/responses.py,31,,0,0
 vanna-ai/vanna,canary,canary,CANARY-PI-001,PI,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,130,,0,0
 vanna-ai/vanna,canary,canary,CANARY-PI-001,PI,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,194,,0,0
 vanna-ai/vanna,canary,canary,CANARY-GR-001,GR,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,224,,1,0
@@ -2213,7 +2213,7 @@ vanna-ai/vanna,semgrep,llm,openai-missing-max-tokens-python,OTHER,src/vanna/inte
 vanna-ai/vanna,semgrep,llm,openai-missing-moderation,GR,src/vanna/integrations/openai/llm.py,111,1,,
 vanna-ai/vanna,semgrep,llm,openai-missing-user-parameter-python,OTHER,src/vanna/integrations/openai/llm.py,111,0,,
 vanna-ai/vanna,semgrep,llm,openai-no-error-handling,OTHER,src/vanna/integrations/openai/llm.py,111,0,,
-vanna-ai/vanna,semgrep,llm,openai-missing-safety-identifier-python,GR,src/vanna/integrations/openai/responses.py,31,1,,
+vanna-ai/vanna,semgrep,llm,openai-missing-safety-identifier-python,OTHER,src/vanna/integrations/openai/responses.py,31,0,,
 vanna-ai/vanna,semgrep,llm,openai-missing-moderation,GR,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,224,1,,
 vanna-ai/vanna,semgrep,llm,openai-missing-user-parameter-python,OTHER,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,224,0,,
 vanna-ai/vanna,semgrep,llm,openai-no-error-handling,OTHER,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,224,0,,
