@@ -198,7 +198,7 @@ steps:
 Or by hand:
 
 ```yaml
-- run: pip install canary-sast && canary . --format sarif -o canary.sarif || true
+- run: pip install canary-sast && rm -f -- canary.sarif && (canary . --format sarif -o canary.sarif || [ $? -eq 1 ])
 - uses: github/codeql-action/upload-sarif@v3
   with: { sarif_file: canary.sarif }
 - run: canary . --fail-on high
@@ -338,6 +338,10 @@ hand (user text out of system prompts, model output validated, keys and PII
 out of code and logs, tools scoped to the minimum) is mechanical enough to
 automate. canary is that automation, measured against real code so the
 numbers above mean something.
+
+## Security
+
+To report a vulnerability in canary itself, see [SECURITY.md](SECURITY.md).
 
 ## License
 

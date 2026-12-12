@@ -35,6 +35,8 @@ def render_terminal(result: ScanResult) -> str:
         return f"{code}{text}{_RESET}" if color else text
 
     header = f"canary — scanned {result.files_scanned} file(s)"
+    if result.skipped_symlinks:
+        header += f", skipped {result.skipped_symlinks} symlink(s) pointing outside the tree"
     lines.append(c(header, _BOLD))
 
     if not result.findings:
@@ -165,6 +167,7 @@ def render_sarif(result: ScanResult, version: str = "0.2.0") -> str:
                 "properties": {
                     "files_scanned": result.files_scanned,
                     "suppressed": result.suppressed,
+                    "skipped_symlinks": result.skipped_symlinks,
                     "counts_by_owasp": result.count_by_owasp(),
                 },
             }
