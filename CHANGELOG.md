@@ -9,6 +9,9 @@
   and its target meet, is not read and is counted in `skipped_symlinks`. A
   target elsewhere is read as before. The text header now says these links
   point to files outside the tree or in skipped directories.
+- **Performance (JS/TS prompt rule, logging rule):** template-literal
+  interpolations and interpolated names in log strings are found in time
+  linear in the line length, with the same results as before.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.
