@@ -44,6 +44,7 @@ def test_secret_values_are_redacted_in_reports(tmp_path):
     assert finding.snippet.count("*") == len(FAKE_KEY) - 8
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
 def test_symlinked_directories_are_not_followed(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -51,7 +52,8 @@ def test_symlinked_directories_are_not_followed(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     os.symlink(outside, repo / "linked")
-    assert _ids(repo) == []
+    result = Scanner().scan_path(str(repo))
+    assert result.files_scanned == 0 and result.findings == []
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
@@ -63,7 +65,8 @@ def test_symlinked_file_outside_the_root_is_not_read(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     os.symlink(outside / "secret.py", repo / "innocent.py")
-    assert _ids(repo) == []
+    result = Scanner().scan_path(str(repo))
+    assert result.files_scanned == 0 and result.findings == []
 
 
 def test_inline_suppression_hides_a_finding_without_a_reason(tmp_path):
@@ -89,4 +92,6 @@ def test_a_baseline_entry_hides_a_finding(tmp_path, capsys):
 
 def test_unparsable_python_yields_no_python_findings(tmp_path):
     (tmp_path / "a.py").write_text('prompt = f"Answer: {user_input}"\ndef broken(:\n')
-    assert "CANARY-PI-001" not in _ids(tmp_path)
+    result = Scanner().scan_path(str(tmp_path))
+    assert result.files_scanned == 1
+    assert "CANARY-PI-001" not in [f.rule_id for f in result.findings]
