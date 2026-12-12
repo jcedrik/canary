@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hardening (file reading):** the scanner reads regular files only. A FIFO,
+  device or socket with a scannable name is skipped instead of read, and a
+  file is never read past the 1 MB limit, even if it grows after being
+  measured. Text is decoded as before.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
