@@ -7,11 +7,13 @@ detectors, so adding a detector costs nothing here.
 
 from __future__ import annotations
 
+import codecs
 import io
 import json
 import os
 import re
 import stat
+import tokenize
 from typing import Optional
 
 # Importing the detectors package triggers registration of each detector.
@@ -84,8 +86,8 @@ def _read_text(fpath: str) -> Optional[str]:
     Anything else (a FIFO, a device, a socket) is not read: the type is
     checked on the open descriptor, and the read is bounded, so a file that
     is not what its name says, or that grows, cannot block or exhaust the
-    scan. The text is decoded as before: UTF-8, undecodable bytes dropped,
-    universal newlines.
+    scan. Text is decoded as UTF-8 (a Python file with a coding declaration,
+    as Python would decode it), undecodable bytes dropped, universal newlines.
     """
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0)
     flags |= getattr(os, "O_BINARY", 0)
@@ -107,8 +109,28 @@ def _read_text(fpath: str) -> Optional[str]:
     data = b"".join(chunks)
     if len(data) > _MAX_BYTES:
         return None
+    encoding = _python_source_encoding(data) if fpath.endswith(".py") else None
+    if encoding is not None:
+        try:
+            with io.TextIOWrapper(io.BytesIO(data), encoding=encoding, errors="ignore") as fh:
+                return fh.read()
+        except (LookupError, ValueError):
+            pass  # not a text encoding Python could use: read as UTF-8
     with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="ignore") as fh:
         return fh.read()
+
+
+def _python_source_encoding(data: bytes) -> Optional[str]:
+    """The encoding Python itself would decode this source with, when its
+    coding declaration (PEP 263) names something other than UTF-8; None
+    otherwise, so UTF-8 sources are read exactly as before."""
+    try:
+        encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
+    except (SyntaxError, LookupError):
+        return None
+    if codecs.lookup(encoding).name in ("utf-8", "utf-8-sig"):
+        return None
+    return encoding
 
 
 def _inside(root_real: str, target: str) -> bool:

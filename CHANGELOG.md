@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hardening (Python sources):** a `.py` file with a coding declaration
+  (PEP 263) is decoded with that encoding, as Python decodes it, so the
+  declaration cannot hide code from the scan. Files without one, or with one
+  Python would reject, are read as UTF-8 as before.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.
