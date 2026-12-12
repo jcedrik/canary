@@ -287,6 +287,11 @@ in one cannot abort the scan.
 Design rule, learned from the benchmark: a detector that is wrong three times
 out of four gets demoted, not deleted. `GR-001` is Low for that reason.
 
+What can go wrong with canary itself (a pull request that hides a finding, a
+symlink that leaks a file outside the scanned tree, script injection through
+Action inputs) is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md), with a
+test behind every verified claim.
+
 ## Benchmark
 
 ```bash
