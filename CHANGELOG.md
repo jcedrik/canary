@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Security (scanner):** when scanning a directory, a symlinked file whose
+  target is outside the scanned tree is no longer read; it is skipped and
+  counted (`skipped_symlinks` in JSON and SARIF properties, and in the text
+  header). Before, a pull request could add `a.py -> /outside/file` and have
+  matching lines of that file copied into the report.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name
