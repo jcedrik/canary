@@ -13,7 +13,6 @@ import json
 import os
 import re
 import stat
-import tokenize
 from typing import Optional
 
 # Importing the detectors package triggers registration of each detector.
@@ -110,28 +109,53 @@ def _read_text(fpath: str) -> Optional[str]:
     data = b"".join(chunks)
     if len(data) > _MAX_BYTES:
         return None
-    encoding = _python_source_encoding(data) if fpath.endswith(".py") else None
+    encoding = _python_source_encoding(data) if fpath.lower().endswith(".py") else None
     if encoding is not None:
-        try:
-            with io.TextIOWrapper(io.BytesIO(data), encoding=encoding, errors="ignore") as fh:
-                return fh.read()
-        except (LookupError, ValueError):
-            pass  # not a text encoding Python could use: read as UTF-8
+        # Strict first, as Python decodes; then dropping undecodable bytes;
+        # a codec that refuses both is read as UTF-8 below.
+        for errors in ("strict", "ignore"):
+            try:
+                with io.TextIOWrapper(io.BytesIO(data), encoding=encoding, errors=errors) as fh:
+                    return fh.read()
+            except (LookupError, ValueError):
+                continue
     with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="ignore") as fh:
         return fh.read()
 
 
+# PEP 263, as Python's tokenizer applies it to the raw bytes: a comment in
+# one of the first two lines (the second only if the first is blank or a
+# comment), lines ending at \r\n, \r or \n.
+_CODING_LINE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)")
+_BLANK_OR_COMMENT = re.compile(rb"^[ \t\f]*(?:#.*)?$")
+_FIRST_LINES = re.compile(rb"([^\r\n]*)(?:\r\n|\r|\n)?([^\r\n]*)")
+_ASCII_SAMPLE = b"#!/usr/bin/env python\n# comment\nimport os\n"
+
+
 def _python_source_encoding(data: bytes) -> Optional[str]:
-    """The encoding Python itself would decode this source with, when its
-    coding declaration (PEP 263) names something other than UTF-8; None
-    otherwise, so UTF-8 sources are read exactly as before."""
+    """The encoding Python would decode this source with, when its coding
+    declaration (PEP 263) names one other than UTF-8; None otherwise, so
+    UTF-8 sources are read exactly as before. Only encodings that read plain
+    ASCII as ASCII are used, as Python requires of source files."""
+    # A UTF-8 BOM keeps the first line from matching: such files are UTF-8.
+    first, second = _FIRST_LINES.match(data).groups()
+    m = _CODING_LINE.match(first)
+    if m is None and _BLANK_OR_COMMENT.match(first):
+        m = _CODING_LINE.match(second)
+    if m is None:
+        return None
     try:
-        encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
-    except (SyntaxError, LookupError):
+        info = codecs.lookup(m.group(1).decode("ascii"))
+    except LookupError:
         return None
-    if codecs.lookup(encoding).name in ("utf-8", "utf-8-sig"):
+    if not getattr(info, "_is_text_encoding", True) or info.name in ("utf-8", "punycode"):
         return None
-    return encoding
+    try:
+        if _ASCII_SAMPLE.decode(info.name) != _ASCII_SAMPLE.decode("ascii"):
+            return None
+    except (UnicodeError, ValueError):
+        return None
+    return info.name
 
 
 def _inside(root_real: str, target: str) -> bool:

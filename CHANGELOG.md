@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-- **Hardening (Python sources):** a `.py` file with a coding declaration
-  (PEP 263) is decoded with that encoding, as Python decodes it, so the
-  declaration cannot hide code from the scan. Files without one, or with one
-  Python would reject, are read as UTF-8 as before.
+- **Hardening (Python sources):** a `.py` file whose first lines declare an
+  encoding (PEP 263) is decoded with it, read the way Python reads the
+  declaration (first two lines, `\r`, `\n` or `\r\n` line ends), so such a
+  declaration cannot hide code from the scan. Only encodings that read plain
+  ASCII unchanged are used; files with no declaration, or with one naming
+  UTF-8 or an encoding that is unknown or not ASCII-compatible, are read as
+  UTF-8 as before.
 - **Hardening (reports):** every value matched by the secrets patterns is
   masked in a finding's snippet, whichever rule produced the finding and
   however many such values the line holds; before, only the first value
