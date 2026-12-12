@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **CI:** the workflow's default token is read-only; `security-events: write`
+  is granted only to the self-scan job that uploads SARIF. The README's Action
+  example sets the permission on the job the same way.
 - **Change (scan path):** a directory scan path that leads from inside the
   workspace (`$GITHUB_WORKSPACE` when it names a directory, else the current
   directory) to outside it through a symbolic link is now refused with exit
