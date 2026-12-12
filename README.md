@@ -183,16 +183,18 @@ prompt = f"Summarize: {document}"  # canary: ignore CANARY-PI-001
 As a reusable Action (scans, uploads SARIF to the Security tab, then gates):
 
 ```yaml
-permissions:
-  contents: read
-  security-events: write
-
-steps:
-  - uses: actions/checkout@v4
-  - uses: jcedrik/canary@v0.2
-    with:
-      path: .
-      fail-on: high
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    permissions:  # only this job can write code-scanning results
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jcedrik/canary@v0.2
+        with:
+          path: .
+          fail-on: high
 ```
 
 Or by hand:

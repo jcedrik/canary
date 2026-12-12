@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **CI:** the workflow's default token is read-only; `security-events: write`
+  is granted only to the self-scan job that uploads SARIF. The README's Action
+  example sets the permission on the job the same way.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
