@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Security (GitHub Action):** `action.yml` no longer expands
+  `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
+  and quoted, and the scan path follows `--`, so an input holding quotes or
+  `$( )` (for example a branch name passed into `path`) can no longer run
+  shell commands. `tests/test_action.py` renders each step with hostile
+  inputs and checks that nothing runs.
+
 ## 0.2.0 (2026-10)
 
 **Release and validation chronology.** Development changes were committed with
