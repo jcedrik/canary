@@ -6,6 +6,10 @@
   device or socket with a scannable name is skipped instead of read, and a
   file is read no further than one byte past the 1 MB limit, even if it
   grows after being measured. Text is decoded as before.
+- **Performance (JS/TS prompt rule):** the pattern that finds prompt-like
+  assignments in JavaScript and TypeScript lines now runs in time linear in
+  the line length. It matches the same lines as before.
+  `tests/test_scan_performance.py` times single 40,000-character lines.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
@@ -56,9 +60,11 @@ context. See `bench/RESULTS.md`.
 
 What the benchmark changed:
 
-- 0.1.0 produced **2,230 findings** on those repos. 0.2.0 produces **222**, a
-  10x reduction, with the true positives kept (31/33 on the prompt-injection
-  rule).
+- 0.1.0 produced **2,230 findings** on those repos. 0.2.0 produces **222**,
+  about 10x fewer, with the true positives kept (31/33 on the prompt-injection
+  rule). 834 of the 2,230 were in files 0.2.0 no longer reads by default
+  (test files and directories, docs, `.github`); on the files both versions
+  read it is 1,396 against 222, about 6x fewer.
 - Test directories, fixtures, cassettes and docs are skipped by default
   (`--include-tests` restores them). They were the source of most noise.
 - `CANARY-PI-001` now requires both a prompt-like target *and* an input-like
