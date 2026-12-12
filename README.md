@@ -66,13 +66,73 @@ What this says, honestly: the prompt-injection and excessive-agency rules are
 the ones to gate a build on. The guardrail rule is a hint. The generic secret
 rule finds mostly fixtures; the provider-specific ones (`SEC-001..004`) are
 the ones that matter and they produced zero false positives after anchoring.
-Recall is not measured because no ground truth exists for these repositories.
+Recall is discussed under [What canary misses](#what-canary-misses).
 
 About the labels: the 77 reviewed findings were labelled in a first pass with
 assistant help, and **0 of 77 have been confirmed by the maintainer yet**. The
 precision figures above rest on those first-pass labels until
 `python bench/review_labels.py --work DIR` has been run on them; `bench/RESULTS.md`
 shows the confirmed count per rule.
+
+## What canary misses
+
+canary matches shapes, not data flow. Rewrite a real issue into a shape it
+does not know and it goes quiet. [`tests/test_evasion.py`](tests/test_evasion.py)
+holds **36 such rewrites** that canary misses today (and 13 textbook cases it
+still catches). It is a list of known bypasses, not every bypass there is. Each
+miss is a strict `xfail`: the day a change catches one, CI fails until the
+list is updated.
+
+| Area | Missed when the code ... | Example |
+|---|---|---|
+| Prompt injection (12) | builds the string with `.format()`, `%`, `join`, `+=`, `string.Template` | `prompt = "Answer: {}".format(user_input)` |
+| | assigns to an attribute, an annotated name, or a neutral name | `self.prompt = f"...{user_input}"`, `p = f"...{user_input}"` |
+| | puts the f-string straight into the messages list | `{"role": "system", "content": f"Rules. {user_input}"}` |
+| | renames the input first, or returns the f-string from a helper without assigning it to a prompt-like name | `q = request.json["q"]; prompt = f"{q}"` |
+| | (JS/TS) opens the template literal on one line and interpolates on the next | `` const prompt = `You are a bot. `` then `${userInput}` on the next line |
+| Excessive agency (10) | imports the sink under another name | `from os import system`, `import subprocess as sp` |
+| | calls the sink from a helper, `getattr`, a lambda, or `asyncio.create_subprocess_shell` | `def _do(c): os.system(c)` called by the tool |
+| | registers the tool in another file, or with a decorator path canary does not list | `@langchain_core.tools.tool` |
+| | has a validation-sounding word anywhere in the function, signature, docstring or comments included | `# TODO: validate cmd` silences the rule |
+| Secrets (3) | splits the key across two literals | a real key written as `"sk-proj-" + "<rest>"` |
+| | has a placeholder word on the line, even inside another word (**a bug**: `here` matches `everywhere`) | a real key followed by `# shared everywhere` |
+| | sits on a line over 400 characters | a key inside a long config dict |
+| PII in logs (7) | puts a bare PII name first in an f-string (**a bug**: the prefix sticks to the name; `f`, `F` and `rf` alike) | `logger.info(f"signup {email}")` |
+| | logs through `log.` or `_logger.`, at `exception` or `critical` level, or over several lines | `_logger.info("signup %s", email)` |
+| Scanner scope (4) | sits under `build/` or `testing/` when canary walks a parent directory (`testing/` is scanned with `--include-tests`; passing the directory itself scans it) | `canary .` skips `src/build/prompts.py` |
+| | lives in a `.ipynb` notebook or a `.toml` file, which are never read | `client = OpenAI(api_key="sk-...")` in a notebook |
+
+What these rewrites have in common: no taint tracking across statements,
+functions or files, no alias resolution, and keyword heuristics that a
+comment can satisfy. Use canary as a fast first gate next to a data-flow
+tool, not instead of one.
+
+### Recall
+
+`python bench/recall.py` prints three figures, from strongest to weakest
+evidence:
+
+| Evidence | Recall | What it is |
+|---|---|---|
+| Confirmed labels | **not measurable with confirmed labels** | The headline figure. No label has been confirmed by the maintainer yet (0 of 77 labelled findings, 222 findings in total; 0 of 163 candidate misses). |
+| Synthetic evasion suite (49 cases) | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 bypasses missed. A synthetic suite built to evade canary, **not real code**: the ratio depends only on how many bypasses were written, so it shows where the blind spots are, not how often they occur. `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
+| Unconfirmed assistant labels, `CANARY-PI-001` only | 31 / 92 = 34% | **Unconfirmed.** Found: the 31 PI-001 findings labelled TP in the first pass. Missed: 61 of the 163 candidate prompts that `bench/recall_candidates.py` lists on the benchmark snapshots and PI-001 does not flag, labelled TP by an assistant. |
+
+How the candidate prompts are counted: one row per prompt (every statement
+building the same variable or return value in one function); a prompt
+canary already flags is left out entirely; user and assistant chat-message
+content is left out, because that is canary's own recommended fix. The net is
+a heuristic in its own right (string-built prompts assigned to prompt-like
+names, returns, keyword arguments, system messages), so the figure is recall
+against that net, not against every real issue; prompts assembled by other
+means (template engines, helper classes) are outside it.
+
+The candidates and their labels are in
+[`bench/results/recall_candidates.csv`](bench/results/recall_candidates.csv),
+in the same format as `labels.csv`, so the maintainer confirms them with
+`python bench/review_labels.py --labels bench/results/recall_candidates.csv --work DIR`.
+`python bench/recall_candidates.py --work DIR` regenerates the list from the
+checkouts in `bench/snapshots.txt` and keeps existing labels.
 
 ## Install
 
