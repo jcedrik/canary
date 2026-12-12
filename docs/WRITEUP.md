@@ -39,9 +39,7 @@ precision gain: 0.1.0's precision was never measured. Part of it is scope:
 fixtures, docs). The rest went with rule changes: requiring a prompt-like
 *target* and an input-like *value* before calling something prompt
 injection, dropping words like "message" that match every error string,
-anchoring secret patterns on word boundaries. (The CHANGELOG says 2,231 for
-0.1.0; re-running the 0.1.0 code gives 2,230. The release commit is not
-tagged, which may explain the gap of one.)
+anchoring secret patterns on word boundaries.
 
 Precision is read from findings judged in context, one by one. On the
 first-pass labels, all reviewed rules:
