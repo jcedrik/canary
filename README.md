@@ -55,7 +55,9 @@ per-finding labels are in [`bench/RESULTS.md`](bench/RESULTS.md) and
 
 | | v0.1.0 | v0.2.0 |
 |---|---:|---:|
-| Findings on the same 10 repos | 2,231 | 222 |
+| Findings on the same 10 repos | 2,230 | 222 |
+| … in files 0.2.0 skips by default (test files and directories, docs, `.github`) | 834 | not read |
+| … in files both versions read | 1,396 | 222 |
 | `CANARY-PI-001` precision (reviewed) | not measured | 31 / 33 = **94 %** |
 | `CANARY-PII-001` precision (reviewed) | not measured | 2 / 3 |
 | `CANARY-GR-001` precision (sample of 37) | not measured | 9 / 37 = 24 %, hence downgraded to Low |
@@ -171,6 +173,12 @@ canary ./my-app --include-tests                  # also scan tests/ and fixtures
 | `--include-tests` | off | scan test dirs, fixtures, cassettes and docs too |
 
 Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage error.
+A directory scan path that leads from inside the workspace (`$GITHUB_WORKSPACE`
+when it names a directory, else the current directory) to outside it through
+a symbolic link is refused with exit code `2`; name the target directly if that
+is intended. The path is checked as typed, from the shell's `$PWD`; a current
+directory that a program entered through a link (for example a CI step's
+working directory) is not detected.
 
 Inline suppression, when a finding is accepted on purpose:
 

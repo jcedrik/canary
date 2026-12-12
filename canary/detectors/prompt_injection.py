@@ -42,8 +42,14 @@ _INPUT_HINTS = re.compile(
 )
 
 
+# A word that contains one of the keywords, then optional spaces and = or :.
+# Anchored at a word start, with the keyword checked by a lookahead, so each
+# word is read a bounded number of times: the previous form (an optional
+# keyword, then \s*\w*...\w* from any position) backtracked quadratically on
+# long lines. It matches the same lines: the keyword was optional, and the
+# identifier before [=:] is always a whole word.
 _JS_PROMPT_TARGET = re.compile(
-    r"(const|let|var|this\.)?\s*\w*(prompt|instruction|systemMessage|systemText|template)\w*\s*[=:]",
+    r"\b(?=\w*(?:prompt|instruction|systemMessage|systemText|template))\w+\s*[=:]",
     re.IGNORECASE,
 )
 _JS_SYSTEM_ROLE = re.compile(r"role\s*:\s*['\"]system['\"]", re.IGNORECASE)
