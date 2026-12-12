@@ -111,8 +111,18 @@ class SecretsDetector(Detector):
     @staticmethod
     def _redact(line: str, secret: str) -> str:
         """Never echo the full secret back in the report."""
-        if len(secret) <= 8:
-            masked = "*" * len(secret)
-        else:
-            masked = secret[:4] + "*" * (len(secret) - 8) + secret[-4:]
-        return line.replace(secret, masked)
+        return line.replace(secret, _mask(secret))
+
+
+def _mask(secret: str) -> str:
+    if len(secret) <= 8:
+        return "*" * len(secret)
+    return secret[:4] + "*" * (len(secret) - 8) + secret[-4:]
+
+
+def redact_secrets(text: str) -> str:
+    """Mask every credential-shaped value in `text`, whichever rule produced
+    the finding, so no report line echoes a full key."""
+    for _rule_id, _label, pattern, _severity in _SECRET_PATTERNS:
+        text = pattern.sub(lambda m: _mask(m.group(0)), text)
+    return text

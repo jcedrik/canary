@@ -6,21 +6,29 @@
   (PEP 263) is decoded with that encoding, as Python decodes it, so the
   declaration cannot hide code from the scan. Files without one, or with one
   Python would reject, are read as UTF-8 as before.
+- **Hardening (reports):** every value matched by the secrets patterns is
+  masked in a finding's snippet, whichever rule produced the finding and
+  however many such values the line holds; before, only the first value
+  matched by the secrets rule was. Baselines from older reports still match:
+  their snippets are masked the same way when loaded. Regenerate them anyway,
+  since an older report may hold full keys. SARIF fingerprints of findings on
+  such lines change once, so code scanning closes and reopens those alerts.
+- **Performance (JS/TS prompt rule, logging rule):** template-literal
+  interpolations and interpolated names in log strings are found in time
+  linear in the line length, with the same results as before.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.
-- **Change (scan path):** a directory scan path that leads from inside the
-  workspace (`$GITHUB_WORKSPACE` when it names a directory, else the current
-  directory) to outside it through a symbolic link is now refused with exit
-  code 2 and a message saying so. The path is followed as typed, and relative
-  paths are followed from the shell's current directory (`$PWD` when it names
-  the current directory). A current directory that a program entered through
-  a link (for example a CI step's working directory) is not detected. A link
-  that stays inside
-  the workspace, and a path that leaves it without a link (an absolute path
-  elsewhere, `..`), are scanned as before. To scan a link's target on purpose,
-  pass the target path. A single-file scan path is handled by a separate
-  change.
+- **Change (scan path):** a scan path, directory or single file, that leads
+  from inside the workspace (`$GITHUB_WORKSPACE` when it names a directory,
+  else the current directory) to outside it through a symbolic link is now
+  refused with exit code 2 and a message saying so. The path is followed as
+  typed, and relative paths are followed from the shell's current directory
+  (`$PWD` when it names the current directory). A current directory that a
+  program entered through a link (for example a CI step's working directory)
+  is not detected. A link that stays inside the workspace, and a path that leaves it without a link
+  (an absolute path elsewhere, `..`), are scanned as before. To scan a link's
+  target on purpose, pass the target path.
 - **Hardening (file reading):** the scanner reads regular files only. A FIFO,
   device or socket with a scannable name is skipped instead of read, and a
   file is read no further than one byte past the 1 MB limit, even if it

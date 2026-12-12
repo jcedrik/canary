@@ -19,6 +19,7 @@ from __future__ import annotations
 import ast
 import re
 from collections.abc import Iterable
+from typing import Optional
 
 from ..findings import Finding, Severity
 from .base import Detector, register
@@ -52,6 +53,37 @@ _JS_PROMPT_TARGET = re.compile(
     r"\b(?=\w*(?:prompt|instruction|systemMessage|systemText|template))\w+\s*[=:]",
     re.IGNORECASE,
 )
+
+
+def _first_template_interpolation(line: str) -> Optional[str]:
+    r"""The group re.search(r"`[^`]*\$\{([^}]+)\}[^`]*`", line) would capture,
+    found in time linear in the line's length.
+
+    For each opening backtick, from the left, try each "${" before the next
+    backtick from the right; it matches when a "}" follows with at least one
+    character in between and a backtick follows that "}".
+    """
+    if "${" not in line:
+        return None
+    n = len(line)
+    next_close = [n] * (n + 1)  # first "}" at or after i
+    next_tick = [n] * (n + 1)  # first backtick at or after i
+    for i in range(n - 1, -1, -1):
+        next_close[i] = i if line[i] == "}" else next_close[i + 1]
+        next_tick[i] = i if line[i] == "`" else next_tick[i + 1]
+    a = next_tick[0]
+    while a < n:
+        b = next_tick[a + 1]
+        k = line.rfind("${", a + 1, b)
+        while k != -1:
+            c = next_close[k + 2]
+            if c < n and c > k + 2 and next_tick[c + 1] < n:
+                return line[k + 2 : c]
+            k = line.rfind("${", a + 1, k + 1)
+        a = b
+    return None
+
+
 _JS_SYSTEM_ROLE = re.compile(r"role\s*:\s*['\"]system['\"]", re.IGNORECASE)
 
 
@@ -146,8 +178,8 @@ class PromptInjectionDetector(Detector):
             if not (_JS_PROMPT_TARGET.search(line) or _JS_SYSTEM_ROLE.search(line)):
                 continue
             # template literal with interpolation: `...${...}...`
-            m = re.search(r"`[^`]*\$\{([^}]+)\}[^`]*`", line)
-            if m and _INPUT_HINTS.search(m.group(1)):
+            interpolated = _first_template_interpolation(line)
+            if interpolated is not None and _INPUT_HINTS.search(interpolated):
                 yield Finding(
                     rule_id="CANARY-PI-002",
                     title="Template literal interpolated into a prompt",
