@@ -354,11 +354,33 @@ def main() -> int:
     (out / "comparison.json").write_text(json.dumps(meta, indent=2) + "\n")
     report = render(meta, all_rows)
     (HERE / "SEMGREP.md").write_text(report)
+    update_readme(report)
     print(report)
     return 0
 
 
 FAMILIES = ["PI", "EA", "SEC", "PII", "GR", "OTHER"]
+_README_START = "<!-- semgrep-families:start -->"
+_README_END = "<!-- semgrep-families:end -->"
+
+
+def family_table(report: str) -> str:
+    """The "Findings per family" table of a SEMGREP.md report."""
+    part = report.split("## Findings per family", 1)[1].split("\n\n", 2)[1]
+    return part.strip()
+
+
+def update_readme(report: str) -> None:
+    """Copy the family table into README.md between its markers, so the
+    README never quotes a number the last run did not produce."""
+    readme = ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    if _README_START not in text:
+        return
+    head, rest = text.split(_README_START, 1)
+    _, tail = rest.split(_README_END, 1)
+    new = f"{head}{_README_START}\n{family_table(report)}\n{_README_END}{tail}"
+    readme.write_text(new, encoding="utf-8")
 
 
 def render(meta: dict, rows: list[dict]) -> str:
@@ -379,6 +401,10 @@ def render(meta: dict, rows: list[dict]) -> str:
         f"- `llm` = `ai/ai-best-practices` ({meta['rule_files']['llm']} rule files); "
         f"`classic` = `python/` + `generic/secrets/` ({meta['rule_files']['classic']} rule files).",
         f"- Overlap: same family, same file, at most {meta['line_window']} lines apart.",
+        f"- Files given to both tools: {sum(e['files'] for e in meta['repos'])}. Semgrep "
+        f"reads only the files its rules' languages cover: "
+        f"{sum(e['semgrep_llm_files_scanned'] for e in meta['repos'])} with `llm`, "
+        f"{sum(e['semgrep_classic_files_scanned'] for e in meta['repos'])} with `classic`.",
         "- Nothing here says which findings are right: Semgrep findings are not labelled. "
         "These are counts and overlaps, not precision or recall.",
         "",
@@ -429,7 +455,10 @@ def render(meta: dict, rows: list[dict]) -> str:
         "",
         "## Time",
         "",
-        "Wall-clock seconds on the machine that ran the comparison, one run, sequential.",
+        "Wall-clock seconds on the machine that ran the comparison, one run, each tool "
+        "after the other. Semgrep runs with `--jobs 4` and loads its rules once per "
+        "repository and rule set; canary is one process per repository. Indicative only: "
+        "a single run, on a shared machine.",
         "",
         "| Repository | Files | canary | Semgrep `llm` | Semgrep `classic` |",
         "|---|---:|---:|---:|---:|",
