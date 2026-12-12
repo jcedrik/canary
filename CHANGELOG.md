@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Hardening (text report):** control characters, line separators,
+  bidirectional formatting characters and bytes that are not valid UTF-8,
+  taken from scanned file names and source lines, are shown escaped (`\x1b`,
+  `\x0a`, `\u202e`, `\xff`) in the text report, so its line structure and
+  reading order are fixed. Other non-ASCII text and tabs are unchanged.
 - **Hardening (report output):** under the current directory, `-o/--output`
   writes the report through a temporary file and an atomic rename, so an
   existing entry at that path (a symlink, a hard link) is replaced rather than
