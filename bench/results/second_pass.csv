@@ -1,0 +1,78 @@
+repo,rule_id,file,line,label,reason
+google/adk-samples,CANARY-PI-001,contrib/python/high-volume-document-analyzer/app/tools/document_toolset.py,145,TP,User question interpolated into the system instruction.
+google/adk-samples,CANARY-PI-001,contrib/python/multiformat-hybrid-rag/src/document_preprocessing/document_relevance_classifier.py,80,TP,Raw document text is interpolated into the prompt.
+google/adk-samples,CANARY-PI-001,contrib/python/multiformat-hybrid-rag/src/document_preprocessing/parser/pdf_parser.py,65,TP,Raw text extracted from a PDF file is interpolated.
+google/adk-samples,CANARY-PI-001,contrib/python/brand-aligned-presentations/app/sub_agents/synthesizer/agent.py,77,TP,Topic and research summary from user/web research are interpolated.
+google/adk-samples,CANARY-PI-001,contrib/python/brand-aligned-presentations/app/sub_agents/synthesizer/agent.py,215,TP,Research summary and model-planned fields derived from external research are interpolated.
+google/adk-samples,CANARY-PI-001,core/python/genmedia-for-commerce/genmedia4commerce/agent_utils.py,278,TP,Conversation context containing user messages is interpolated.
+google/adk-samples,CANARY-PI-001,core/python/genmedia-for-commerce/genmedia4commerce/workflows/video_vto/glasses/custom_template.py,125,TP,User-supplied animation prompt is interpolated.
+google/adk-samples,CANARY-GR-001,core/python/genmedia-for-commerce/genmedia4commerce/workflows/spinning/r2v/shoes/product_consistency_validation.py,532,FP,JSON response mode is enforced and only a boolean field is read.
+google/adk-samples,CANARY-GR-001,core/python/genmedia-for-commerce/infra/model_training/eval_gemini_lora.py,129,FP,Offline eval script; output only compared against class labels for metrics.
+google/adk-samples,CANARY-GR-001,core/python/long-horizon-harness/horizon/models/dispatcher.py,79,FP,Dispatcher just proxies backend responses; no consumption of output here.
+google/adk-samples,CANARY-GR-001,core/python/long-horizon-harness/horizon/context/summarizer.py,266,FP,"Internal context-compaction summary, not used in a risky sink."
+google/adk-samples,CANARY-GR-001,plugins/retail/skills/virtual-tryon/scripts/tryon_processor.py,220,TP,Generated image is saved/uploaded and returned with no safety or validation check.
+openai/openai-agents-python,CANARY-GR-001,src/agents/models/openai_responses.py,888,FP,SDK transport layer returning the Response object to the library caller.
+openai/openai-agents-python,CANARY-GR-001,src/agents/models/openai_responses.py,900,FP,SDK transport layer wrapping a stream for the library caller.
+openai/openai-agents-python,CANARY-PI-001,examples/sandbox/extensions/daytona/usaspending_text2sql/agent.py,68,FP,"Prompt built from a repo-bundled schema doc, trusted developer content."
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/prompts.py,29,TP,User query and retrieved documents are interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/prompts.py,65,TP,User query and retrieved documents are interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/prompts.py,103,TP,Query and retrieved document text are interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/prompts.py,180,TP,User query and retrieved documents are interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/eval_end_to_end.py,9,TP,Query and model-generated answer are interpolated into the judge prompt.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/retrieval_augmented_generation/evaluation/provider_retrieval.py,59,TP,Query and retrieved document text are interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/content_moderation/pipeline.py,194,TP,Reviewer-supplied natural-language rule description is interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/summarization/evaluation/prompts.py,2,TP,Document text to summarize is interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/summarization/evaluation/prompts.py,15,TP,Document text to summarize is interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/summarization/evaluation/prompts.py,39,TP,Document text to summarize is interpolated.
+anthropics/anthropic-cookbook,CANARY-PI-001,capabilities/summarization/evaluation/custom_evals/llm_eval.py,22,TP,Model summary and source document text are interpolated.
+anthropics/anthropic-cookbook,CANARY-GR-001,tool_use/utils/visualize.py,330,FP,"Flagged line is a docstring usage example, not a model call."
+vanna-ai/vanna,CANARY-PI-001,src/vanna/examples/custom_system_prompt_example.py,84,FP,Only a developer-configured database name is interpolated.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/integrations/azureopenai/llm.py,125,FP,Provider adapter returning response to the framework; not a risky sink.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/integrations/google/gemini.py,82,FP,Provider adapter returning response to the framework; not a risky sink.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/integrations/anthropic/llm.py,69,FP,Provider adapter returning response to the framework; not a risky sink.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,130,TP,End-user question is interpolated.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/ZhipuAI/ZhipuAI_Chat.py,194,TP,End-user question (and SQL) interpolated into system message.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/qianfan/Qianfan_Chat.py,97,TP,End-user question is interpolated.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/qianfan/Qianfan_Chat.py,110,TP,Stored question examples (can originate from user questions) are interpolated.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/base/base.py,668,TP,End-user question is interpolated.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/legacy/base/base.py,758,TP,End-user question (and SQL) interpolated into system message.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/legacy/openai/openai_chat.py,78,TP,Raw output returned from submit_prompt and used as SQL/plotly code that is executed without validation.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/legacy/openai/openai_chat.py,98,TP,Raw output returned from submit_prompt and used as SQL/plotly code that is executed without validation.
+vanna-ai/vanna,CANARY-GR-001,src/vanna/legacy/openai/openai_chat.py,111,TP,Raw output returned from submit_prompt and used as SQL/plotly code that is executed without validation.
+vanna-ai/vanna,CANARY-PI-001,src/vanna/core/evaluation/evaluators.py,208,TP,User query and agent response (with tool/DB output) are interpolated into the judge prompt.
+crewAIInc/crewAI-examples,CANARY-PII-001,flows/email_auto_responder_flow/src/email_auto_responder_flow/utils/emails.py,56,TP,Prints full email objects including sender address and content.
+crewAIInc/crewAI-examples,CANARY-PII-001,integrations/CrewAI-LangGraph/src/crew/crew.py,31,TP,Prints full email objects including sender address and content.
+langchain-ai/chat-langchain,CANARY-GR-001,src/middleware/summarization_middleware.py,31,FP,"Internal conversation summary used as context, not a risky sink."
+Chainlit/cookbook,CANARY-PI-001,baseten-llama-2-chat/app.py,14,TP,End-user chat message is interpolated into the prompt.
+Chainlit/cookbook,CANARY-GR-001,langchain-azure-agent/app.py,153,TP,Agent output streamed to the end user with no moderation or validation.
+Chainlit/cookbook,CANARY-GR-001,archive/langchain-ask-human/app.py,84,TP,Agent output sent directly to the end user without validation.
+pydantic/pydantic-ai,CANARY-GR-001,src/pydantic_ai_harness/pydantic_ai_harness/dynamic_workflow/_toolset.py,703,FP,pydantic-ai agent run validates output against its output type; result returned as tool result.
+pydantic/pydantic-ai,CANARY-PI-001,src/pydantic_ai_harness/pydantic_ai_harness/compaction/_summarizing_compaction.py,718,TP,Previous summary of conversation and tool outputs is interpolated.
+pydantic/pydantic-ai,CANARY-GR-001,src/pydantic_ai_harness/pydantic_ai_harness/advisor/_capability.py,168,FP,"Advisor output is returned to the main model as a tool result, not a risky sink."
+pydantic/pydantic-ai,CANARY-SEC-005,src/pydantic_ai_harness/scripts/playwright_smoke.py,67,FP,"Smoke-test placeholder string, not a real secret."
+pydantic/pydantic-ai,CANARY-PII-001,src/pydantic_clai2/pydantic_clai2/auth.py,233,FP,"Prints an OAuth authorization URL, which holds no secret or PII."
+pydantic/pydantic-ai,CANARY-GR-001,scripts/verify_bedrock_access.py,45,FP,Connectivity check script that only prints a short test reply.
+pydantic/pydantic-ai,CANARY-GR-001,scripts/verify_bedrock_access.py,59,FP,Connectivity check script with fixed inputs and diagnostic output.
+pydantic/pydantic-ai,CANARY-GR-001,examples/pydantic_ai_examples/twelvelabs_video_agent.py,85,FP,Demo script printing a summary to the developer console.
+pydantic/pydantic-ai,CANARY-SEC-005,pydantic_ai_slim/pydantic_ai/providers/openai_codex.py,567,FP,Dummy api_key placeholder; real auth is injected separately.
+pydantic/pydantic-ai,CANARY-GR-001,pydantic_ai_slim/pydantic_ai/models/anthropic.py,1372,FP,Library model adapter; output is handled by the framework's validation.
+mem0ai/mem0,CANARY-PI-001,server/main.py,345,TP,Request-supplied use_case is interpolated.
+mem0ai/mem0,CANARY-PI-001,examples/misc/fitness_checker.py,38,TP,User input and stored memories are interpolated.
+mem0ai/mem0,CANARY-GR-001,examples/misc/personal_assistant_agno.py,69,TP,Raw agent output returned to user and written to persistent memory unvalidated.
+mem0ai/mem0,CANARY-GR-001,examples/misc/personal_assistant_agno.py,71,TP,Raw agent output returned to user and written to persistent memory unvalidated.
+mem0ai/mem0,CANARY-PI-001,examples/misc/personal_assistant_agno.py,54,TP,User input and stored memories are interpolated.
+mem0ai/mem0,CANARY-PI-001,examples/misc/study_buddy.py,43,TP,"Topic, user input and stored memories are interpolated."
+mem0ai/mem0,CANARY-GR-001,integrations/hermes-plugin-mem0/_openai_llm.py,59,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-PI-002,integrations/vercel-ai-sdk/src/mem0-generic-language-model.ts,60,TP,Retrieved memories (derived from user content) are interpolated into a system message.
+mem0ai/mem0,CANARY-GR-001,mem0-ts/src/oss/src/llms/openai_structured.ts,23,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-GR-001,mem0-ts/src/oss/src/llms/azure.ts,29,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-GR-001,mem0-ts/src/oss/src/llms/openai.ts,56,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-GR-001,mem0-ts/src/oss/src/llms/groq.ts,52,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-PI-002,mem0-ts/src/oss/src/prompts/index.ts,100,TP,Conversation messages with user content are interpolated.
+mem0ai/mem0,CANARY-GR-001,mem0/llms/azure_openai.py,165,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-GR-001,mem0/llms/aws_bedrock.py,635,FP,LLM provider adapter that only parses and returns the response.
+mem0ai/mem0,CANARY-GR-001,mem0/llms/aws_bedrock.py,720,FP,Connection test; the output is discarded.
+mem0ai/mem0,CANARY-GR-001,mem0/llms/langchain.py,96,FP,LLM provider adapter that only parses and returns the response.
+langchain-ai/open_deep_research,CANARY-GR-001,src/open_deep_research/deep_researcher.py,154,FP,Model is wrapped with with_structured_output(ResearchQuestion).
+langchain-ai/open_deep_research,CANARY-GR-001,src/legacy/graph.py,134,FP,Uses with_structured_output(Sections).
+langchain-ai/open_deep_research,CANARY-GR-001,src/legacy/graph.py,307,TP,Raw section text written into the report without validation.
