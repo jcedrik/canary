@@ -119,6 +119,9 @@ def _run_step(tmp_path: Path, step: dict, inputs: dict, canary_exit: int = 0):
             "#!/bin/sh\n"
             f'printf "%s\\036" "{tool}" "$@" >> "{log}"\n'
             f'printf "\\035" >> "{log}"\n'
+            # like canary, write the report named by --output=
+            'for a in "$@"; do case "$a" in --output=*) '
+            'printf "fresh" > "${a#--output=}";; esac; done\n'
             f"exit {code}\n"
         )
         stub.chmod(0o755)
@@ -194,6 +197,11 @@ def test_version_source_installs_from_the_action_path(tmp_path):
     assert calls == [["pip", "install", "-q", str(ROOT)]]
 
 
+def test_scan_stops_on_errors_but_not_on_findings(tmp_path):
+    err, _, _ = _run_step(tmp_path / "e", _step("Scan"), DEFAULTS, canary_exit=2)
+    assert err.returncode == 2
+
+
 def test_scan_never_fails_and_gate_propagates_the_exit_code(tmp_path):
     scan, _, _ = _run_step(tmp_path / "s", _step("Scan"), DEFAULTS, canary_exit=1)
     gate, _, _ = _run_step(tmp_path / "g", _step("Gate"), DEFAULTS, canary_exit=1)
@@ -221,13 +229,13 @@ def test_no_expression_inside_any_run_script():
         i += 1
 
 
-def test_scan_removes_a_report_left_in_the_checkout(tmp_path):
-    """The Scan step must not leave a pre-existing report for the upload step
-    when canary does not write one (the stub writes nothing)."""
+def test_scan_replaces_a_report_left_in_the_checkout(tmp_path):
+    """A report already in the checkout is removed before the scan, and the
+    report canary writes in this run is the one left for the upload."""
     stale = tmp_path / "canary.sarif"
     stale.write_text('{"runs": []}')
     _run_step(tmp_path, _step("Scan"), DEFAULTS)
-    assert not stale.exists() and not stale.is_symlink()
+    assert stale.read_text() == "fresh"
 
 
 def test_scan_removes_a_symlinked_report_without_touching_its_target(tmp_path):
@@ -236,5 +244,5 @@ def test_scan_removes_a_symlinked_report_without_touching_its_target(tmp_path):
     link = tmp_path / "canary.sarif"
     link.symlink_to(target)
     _run_step(tmp_path, _step("Scan"), DEFAULTS)
-    assert not link.is_symlink()
     assert target.read_text() == "keep\n"
+    assert not link.is_symlink() and link.read_text() == "fresh"

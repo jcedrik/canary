@@ -86,7 +86,11 @@ runs:
         rm -f -- "$CANARY_SARIF"
         args=(--format=sarif --output="$CANARY_SARIF" --min="$CANARY_MIN" --fail-on="$CANARY_FAIL_ON")
         if [ -n "$CANARY_BASELINE" ]; then args+=(--baseline="$CANARY_BASELINE"); fi
-        canary "${args[@]}" -- "$CANARY_PATH" || true
+        # Exit 1 (findings at or above fail-on) is reported by the Gate step
+        # after the upload; any other failure stops here with canary's error.
+        rc=0
+        canary "${args[@]}" -- "$CANARY_PATH" || rc=$?
+        if [ "$rc" -gt 1 ]; then exit "$rc"; fi
 
     - name: Upload to code scanning
       if: inputs.upload-sarif == 'true'
