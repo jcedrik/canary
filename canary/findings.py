@@ -102,7 +102,9 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     files_scanned: int = 0
     suppressed: int = 0  # findings dropped by inline ignores or a baseline
-    skipped_symlinks: int = 0  # symlinked files pointing outside the scanned tree
+    skipped_symlinks: int = (
+        0  # symlinked files not read: target outside the tree or in a skipped dir
+    )
 
     def add(self, finding: Finding) -> None:
         self.findings.append(finding)

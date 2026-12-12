@@ -64,7 +64,7 @@ def render_terminal(result: ScanResult) -> str:
 
     header = f"canary — scanned {result.files_scanned} file(s)"
     if result.skipped_symlinks:
-        header += f", skipped {result.skipped_symlinks} symlink(s) pointing outside the tree"
+        header += f", skipped {result.skipped_symlinks} symlink(s) to files outside the tree or in skipped directories"
     lines.append(c(header, _BOLD))
 
     if not result.findings:

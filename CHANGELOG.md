@@ -4,9 +4,11 @@
 
 - **Hardening (scanner):** a single-file scan path that is a symlink follows
   the same filters as a symlink met while walking a directory: a target inside
-  a directory the walk skips (`.git`, `node_modules`, test directories unless
-  `--include-tests`) is not read and is counted in `skipped_symlinks`. A
-  target elsewhere is read as before.
+  any directory the walk skips (for example `.git`, `node_modules`, `build`,
+  and test directories unless `--include-tests`), counted from where the link
+  and its target meet, is not read and is counted in `skipped_symlinks`. A
+  target elsewhere is read as before. The text header now says these links
+  point to files outside the tree or in skipped directories.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.

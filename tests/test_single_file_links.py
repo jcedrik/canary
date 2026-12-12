@@ -5,10 +5,12 @@ directory the walk skips. A target elsewhere in the tree is read as before.
 
 from __future__ import annotations
 
+import json
 import os
 
 import pytest
 
+from canary.cli import main
 from canary.scanner import Scanner
 
 pytestmark = pytest.mark.skipif(not hasattr(os, "symlink"), reason="needs symlinks")
@@ -64,3 +66,33 @@ def test_directory_walk_and_single_file_agree(tree):
     walk = Scanner().scan_path(str(tree / "src"))
     assert walk.skipped_symlinks == 1
     assert _scan(link) == (0, 1)
+
+
+@pytest.mark.parametrize("parent", ["tests", "build", "docs"])
+@pytest.mark.parametrize("nested", [True, False])
+def test_repo_under_a_directory_with_a_skipped_name_still_works(tmp_path, parent, nested):
+    # nested: <parent>/repo/{src,lib}; flat: the repo root itself is <parent>.
+    repo = tmp_path / parent / "repo" if nested else tmp_path / parent
+    (repo / "lib").mkdir(parents=True)
+    (repo / "src").mkdir()
+    (repo / "lib" / "a.py").write_text("x = 1\n")
+    link = repo / "src" / "x.py"
+    link.symlink_to(os.path.join("..", "lib", "a.py"))
+    assert _scan(link) == (1, 0)
+    # The same repo reached through a symlinked ancestor.
+    alias = tmp_path / "alias"
+    alias.symlink_to(repo, target_is_directory=True)
+    assert _scan(alias / "src" / "x.py") == (1, 0)
+
+
+def test_cli_reports_a_skipped_single_file_link(tree, capsys, monkeypatch):
+    monkeypatch.chdir(tree)
+    monkeypatch.delenv("GITHUB_WORKSPACE", raising=False)
+    (tree / "src" / "x.py").symlink_to(tree / ".git" / "config")
+    assert main(["src/x.py", "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert (report["files_scanned"], report["skipped_symlinks"]) == (0, 1)
+    main(["src/x.py"])
+    assert "skipped 1 symlink(s) to files outside the tree or in skipped directories" in (
+        capsys.readouterr().out
+    )
