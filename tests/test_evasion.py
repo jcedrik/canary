@@ -22,6 +22,9 @@ committed to this repository.
 
 from __future__ import annotations
 
+from collections import Counter
+from pathlib import Path
+
 import pytest
 
 from canary.scanner import Scanner
@@ -322,8 +325,17 @@ def test_case_ids_are_unique():
 
 def test_readme_counts_match_this_file():
     """The README section "What canary misses" quotes these counts."""
-    from pathlib import Path
-
     readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
     assert f"**{len(BYPASSES)} such rewrites**" in readme
-    assert f"(and {len(CAUGHT)} variants it still" in readme
+    assert f"(and {len(CAUGHT)} textbook cases it" in readme
+    areas = {
+        "pi": "Prompt injection",
+        "ea": "Excessive agency",
+        "sec": "Secrets",
+        "pii": "PII in logs",
+        "scope": "Scanner scope",
+    }
+    counts = Counter(case_id.split("-")[0] for case_id, *_ in BYPASSES)
+    assert set(counts) == set(areas)
+    for prefix, label in areas.items():
+        assert f"| {label} ({counts[prefix]}) |" in readme
