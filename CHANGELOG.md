@@ -2,14 +2,17 @@
 
 ## Unreleased
 
+- **CI:** the workflow's default token is read-only; `security-events: write`
+  is granted only to the self-scan job that uploads SARIF. The README's Action
+  example sets the permission on the job the same way.
 - **Change (scan path):** a scan path, directory or single file, that leads
   from inside the workspace (`$GITHUB_WORKSPACE` when it names a directory,
   else the current directory) to outside it through a symbolic link is now
-  refused with exit code 2 and a message saying so. The path is followed as typed, and relative
-  paths are followed from the shell's current directory (`$PWD` when it names
-  the current directory). A current directory that a program entered through
-  a link (for example a CI step's working directory) is not detected. A link
-  that stays inside the workspace, and a path that leaves it without a link
+  refused with exit code 2 and a message saying so. The path is followed as
+  typed, and relative paths are followed from the shell's current directory
+  (`$PWD` when it names the current directory). A current directory that a
+  program entered through a link (for example a CI step's working directory)
+  is not detected. A link that stays inside the workspace, and a path that leaves it without a link
   (an absolute path elsewhere, `..`), are scanned as before. To scan a link's
   target on purpose, pass the target path.
 - **Hardening (file reading):** the scanner reads regular files only. A FIFO,
