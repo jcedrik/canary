@@ -8,8 +8,8 @@
   code 2 and a message saying so. The path is followed as typed, and relative
   paths are followed from the shell's current directory (`$PWD` when it names
   the current directory). A current directory that a program entered through
-  a link (for example a CI step's working directory) is not detected. Links
-  include Windows junctions. A link that stays inside
+  a link (for example a CI step's working directory) is not detected. A link
+  that stays inside
   the workspace, and a path that leaves it without a link (an absolute path
   elsewhere, `..`), are scanned as before. To scan a link's target on purpose,
   pass the target path. A single-file scan path is handled by a separate

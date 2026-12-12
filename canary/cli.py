@@ -17,6 +17,7 @@ import os
 import stat
 import sys
 import tempfile
+from typing import Callable
 
 from . import __version__
 from .findings import Severity
@@ -119,23 +120,34 @@ def _same_or_inside(path: str, top: os.stat_result) -> bool:
         cur = parent
 
 
+def _inside_workspace(workspace: str) -> Callable[[str], bool]:
+    """A test for "this resolved path is in the workspace". By file identity
+    when the workspace has a usable one; otherwise (it cannot be read, or the
+    file system reports no inode numbers) by comparing resolved paths."""
+    try:
+        top = os.stat(workspace)
+    except OSError:
+        top = None
+    if top is not None and top.st_ino:
+        return lambda p: _same_or_inside(p, top)
+    ws_real = os.path.realpath(workspace)
+    return lambda p: _under(ws_real, p)
+
+
 def _root_link_escapes(path: str, workspace: str) -> bool:
     """True if the directory `path` resolves outside `workspace` and, on the
-    way, a link took it from inside the workspace to outside it.
+    way, a symbolic link took it from inside the workspace to outside it.
 
     The path is followed one component at a time, as the caller spelled it
     (relative paths from the logical current directory). A step counts as a
-    link when resolving it changes it (symbolic links, and junctions on
-    Windows). A path that leaves the workspace without a link (an absolute
+    link when resolving it changes it; on Windows that also covers junctions
+    (not tested in CI, which runs on Linux). A path that leaves the workspace without a link (an absolute
     path elsewhere, or `..`) is the caller's choice and is not refused.
     """
     if not os.path.isdir(path):
         return False
-    try:
-        top = os.stat(workspace)
-    except OSError:
-        return False
-    if _same_or_inside(os.path.realpath(path), top):
+    inside = _inside_workspace(workspace)
+    if inside(os.path.realpath(path)):
         return False
     spelled = path if os.path.isabs(path) else os.path.join(_logical_cwd(), path)
     if os.name == "nt":  # Windows applies `..` to the path as typed
@@ -149,7 +161,7 @@ def _root_link_escapes(path: str, workspace: str) -> bool:
         step = os.path.join(cur, part)
         nxt = os.path.realpath(step)
         redirected = part != ".." and os.path.normcase(nxt) != os.path.normcase(step)
-        if redirected and _same_or_inside(cur, top) and not _same_or_inside(nxt, top):
+        if redirected and inside(cur) and not inside(nxt):
             return True
         cur = nxt
     return False

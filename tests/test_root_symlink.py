@@ -232,3 +232,39 @@ def test_pwd_that_is_not_the_current_directory_is_ignored(layout, capsys, monkey
     monkeypatch.setenv("PWD", str(ws / pwd) if pwd == "src" else pwd)
     assert main(["out", "--format", "json"]) == 2
     _refused(capsys, "out")
+
+
+def test_containment_is_by_identity_not_spelling(layout, tmp_path):
+    # An alias spelling of the workspace (as a bind mount or a different
+    # letter case would give) is still inside it.
+    import canary.cli as cli
+
+    ws, outside = layout
+    ws_alias = tmp_path / "ws_alias"
+    ws_alias.symlink_to(ws, target_is_directory=True)
+    top = os.stat(ws)
+    assert cli._same_or_inside(str(ws_alias / "src"), top)
+    assert cli._same_or_inside(str(ws_alias / "src" / "missing"), top)
+    assert not cli._same_or_inside(str(outside / "sub"), top)
+
+
+@pytest.mark.parametrize("failure", ["no inode", "unreadable"])
+def test_containment_falls_back_to_paths(layout, monkeypatch, failure):
+    import canary.cli as cli
+
+    ws, outside = layout
+    real_stat = os.stat
+
+    def fake_stat(p, *a, **k):
+        if os.path.realpath(p) != os.path.realpath(ws):
+            return real_stat(p, *a, **k)
+        if failure == "unreadable":
+            raise PermissionError(p)
+        st = real_stat(p, *a, **k)
+        return os.stat_result((st.st_mode, 0) + tuple(st)[2:])
+
+    monkeypatch.setattr(cli.os, "stat", fake_stat)
+    inside = cli._inside_workspace(str(ws))
+    monkeypatch.undo()
+    assert inside(os.path.realpath(ws / "src"))
+    assert not inside(os.path.realpath(outside / "sub"))
