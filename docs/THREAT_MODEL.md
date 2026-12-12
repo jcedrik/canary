@@ -9,7 +9,7 @@ another named test, so those rows fail CI when the code changes. Statements
 marked "design review" were read from the code or the workflow files, not
 executed.
 
-Version reviewed: canary 0.2.0, `main` at `99189cf` (after #8) plus this document.
+Version reviewed: canary 0.2.0, `main` after #8 and #9, plus this document.
 
 ## 1. What are we working on?
 
@@ -53,7 +53,7 @@ token; the trust users put in the published numbers.
 | TM-T2 | Tampering | A PR adds `# canary: ignore` to the line; no reason or author is required | Verified | `test_inline_suppression_hides_a_finding_without_a_reason` |
 | TM-T3 | Tampering | A PR adds an entry to the baseline file the workflow passes with `--baseline`, hiding a new finding | Verified (when the baseline is read from the PR branch) | `test_a_baseline_entry_hides_a_finding` |
 | TM-T4 | Tampering | A Python file that does not parse gets no Python AST findings, silently | Verified | `test_unparsable_python_yields_no_python_findings` |
-| TM-I1 | Information disclosure | A PR adds a symlink to a file outside the scanned tree; canary reads it and copies matching lines (for example a PII log line) into the report and the SARIF upload | Verified; **fix proposed in #9** (open) | `test_symlinked_file_outside_the_root_is_not_read` (strict xfail until #9 merges) |
+| TM-I1 | Information disclosure | A PR adds a symlink to a file outside the scanned tree; canary reads it and copies matching lines (for example a PII log line) into the report and the SARIF upload | **Fixed in #9**: a symlinked file is read only if its target stays inside the scanned tree (and outside skipped directories); others are skipped and counted | `test_symlinked_file_outside_the_root_is_not_read`, `tests/test_scanner_symlinks.py` |
 | TM-I2 | Information disclosure | A hardcoded secret is echoed in the report | Partly mitigated: the secrets rule keeps only the first and last 4 characters of the value it matched; the limits of this are under review | `test_secret_values_are_redacted_in_reports` (one key, secrets rule only) |
 | TM-I3 | Information disclosure | Other snippets (PII, prompt lines) are copied verbatim into reports | Accepted: a report needs the line to be useful | Design review: `Finding.snippet` |
 | TM-E1 | Elevation of privilege | Scanned code runs on the runner | Mitigated for the scanner: files are only read and parsed (`ast.parse`), never imported or executed. Out of scope here: the Action's `version: source` installs the checked-out code with pip | `test_scanned_code_is_never_executed` |
@@ -67,7 +67,7 @@ token; the trust users put in the published numbers.
 
 Not found: a symlinked directory *inside* the scanned tree is not followed
 (`test_symlinked_directories_are_not_followed`). A scan root that is itself a
-symlink is followed; see TM-I1 and #9.
+symlink is handled by a separate change.
 
 A later review of this document found further issues in the scanner and the
 Action. They are being fixed first and will be added here, with their tests,
@@ -77,7 +77,7 @@ once fixed.
 
 | ID | Response | Where |
 |---|---|---|
-| TM-I1 | Fix: skip files whose resolved path is outside the resolved scan root, and count them in the report | **#9** (open); the strict xfail flips when it merges |
+| TM-I1 | Done: files whose resolved path is outside the scan root are skipped and counted | **#9** (merged) |
 | TM-E2 | Done: inputs through `env:`, quoted, `--opt=value`, path after `--` | **#8** (merged, `99189cf`) |
 | TM-T2, TM-R1 | Mitigate: require a reason after `canary: ignore`, count suppressions in every report (JSON already has `suppressed`), and list them in SARIF as suppressed results so reviewers see them | Scanner and report change |
 | TM-T3 | Document: read the baseline from the base branch (`git show origin/main:accepted.json`), never from the PR head | README "Use in CI" |
@@ -86,14 +86,14 @@ once fixed.
 | TM-D2 | Accept, with a count: report how many detector errors were swallowed | Scanner change |
 | TM-B2 | Do: the maintainer confirms labels with `bench/review_labels.py`; until then the README headline recall stays "not measurable with confirmed labels" | Benchmark |
 
-None of the fixes above are made by this document; each is a separate change (#8 merged, #9 open).
+None of the fixes above are made by this document; each is a separate change (#8 and #9 merged).
 
 ## 4. Did we do a good job?
 
 Checks that back this model, all run on the branch that adds it:
 
 ```bash
-python -m pytest tests/test_threat_model.py -q -rx   # 6 passed, 1 xfailed (TM-I1, until #9)
+python -m pytest tests/test_threat_model.py -q -rx   # 7 passed
 python -m pytest tests/test_evasion.py -q            # 15 passed, 36 xfailed (TM-T1)
 python bench/review_labels.py --stats                # 0 confirmed of 77 (TM-B2)
 python bench/recall.py                               # recall not measurable with confirmed labels

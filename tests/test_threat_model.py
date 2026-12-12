@@ -1,8 +1,8 @@
 """Checks behind docs/THREAT_MODEL.md.
 
 Each test pins one statement of the threat model to observed behaviour, so
-the document cannot drift from the code. Known weaknesses are strict xfails:
-the day one is fixed, the test fails until the document is updated.
+the document cannot drift from the code. A known weakness is kept as a strict
+xfail until it is fixed; TM-I1 was fixed in #9 and is now a regular test.
 """
 
 from __future__ import annotations
@@ -57,7 +57,6 @@ def test_symlinked_directories_are_not_followed(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="TM-I1: known, not fixed")
 def test_symlinked_file_outside_the_root_is_not_read(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
