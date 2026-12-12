@@ -76,6 +76,14 @@ _MAX_BYTES = 1_000_000  # skip files larger than ~1MB (likely data, not code)
 _SUPPRESS = re.compile(r"(?:#|//)\s*canary:\s*ignore(?:\s+([A-Z0-9\-, ]+))?", re.IGNORECASE)
 
 
+def _inside(root_real: str, fpath: str) -> bool:
+    target = os.path.realpath(fpath)
+    try:
+        return os.path.commonpath([root_real, target]) == root_real
+    except ValueError:  # different drives on Windows
+        return False
+
+
 class Scanner:
     def __init__(self, baseline: Optional[str] = None, include_tests: bool = False) -> None:
         self.detectors = base.all_detectors()
@@ -110,12 +118,20 @@ class Scanner:
         if os.path.isfile(path):
             self._scan_one(path, result)
             return result
+        # A symlinked file is read only if its target is inside the scanned
+        # tree. Otherwise a pull request could add `a.py -> /outside/file` and
+        # have its lines copied into the report. (Symlinked directories are
+        # not followed: os.walk's default.)
+        root_real = os.path.realpath(path)
         for root, dirs, files in os.walk(path):
             dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
             if not self.include_tests:
                 dirs[:] = [d for d in dirs if d not in _TEST_DIRS]
             for name in files:
                 fpath = os.path.join(root, name)
+                if os.path.islink(fpath) and not _inside(root_real, fpath):
+                    result.skipped_symlinks += 1
+                    continue
                 self._scan_one(fpath, result)
         return result
 
