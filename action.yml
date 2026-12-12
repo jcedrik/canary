@@ -56,22 +56,34 @@ runs:
       with:
         python-version: "3.12"
 
+    # Inputs reach the shell only through env: and quoted variables, never
+    # as ${{ }} text inside a script: GitHub expands expressions before the
+    # shell runs, so an input holding quotes or $( ) would become code.
+    # Values are attached as --opt=value and the path follows --, so a value
+    # starting with "-" is never read as another option.
     - name: Install canary
       shell: bash
+      env:
+        CANARY_VERSION: ${{ inputs.version }}
       run: |
-        if [ "${{ inputs.version }}" = "source" ]; then
-          pip install -q "${{ github.action_path }}"
+        if [ "$CANARY_VERSION" = "source" ]; then
+          pip install -q "$GITHUB_ACTION_PATH"
         else
-          pip install -q "canary-sast==${{ inputs.version }}"
+          pip install -q "canary-sast==$CANARY_VERSION"
         fi
 
     - name: Scan (SARIF, never fails here so the upload always happens)
       shell: bash
+      env:
+        CANARY_PATH: ${{ inputs.path }}
+        CANARY_SARIF: ${{ inputs.sarif-file }}
+        CANARY_MIN: ${{ inputs.min }}
+        CANARY_FAIL_ON: ${{ inputs.fail-on }}
+        CANARY_BASELINE: ${{ inputs.baseline }}
       run: |
-        BASE=""
-        if [ -n "${{ inputs.baseline }}" ]; then BASE="--baseline ${{ inputs.baseline }}"; fi
-        canary "${{ inputs.path }}" --format sarif -o "${{ inputs.sarif-file }}" \
-          --min "${{ inputs.min }}" --fail-on "${{ inputs.fail-on }}" $BASE || true
+        args=(--format=sarif --output="$CANARY_SARIF" --min="$CANARY_MIN" --fail-on="$CANARY_FAIL_ON")
+        if [ -n "$CANARY_BASELINE" ]; then args+=(--baseline="$CANARY_BASELINE"); fi
+        canary "${args[@]}" -- "$CANARY_PATH" || true
 
     - name: Upload to code scanning
       if: inputs.upload-sarif == 'true'
@@ -82,7 +94,12 @@ runs:
 
     - name: Gate the build
       shell: bash
+      env:
+        CANARY_PATH: ${{ inputs.path }}
+        CANARY_MIN: ${{ inputs.min }}
+        CANARY_FAIL_ON: ${{ inputs.fail-on }}
+        CANARY_BASELINE: ${{ inputs.baseline }}
       run: |
-        BASE=""
-        if [ -n "${{ inputs.baseline }}" ]; then BASE="--baseline ${{ inputs.baseline }}"; fi
-        canary "${{ inputs.path }}" --min "${{ inputs.min }}" --fail-on "${{ inputs.fail-on }}" $BASE
+        args=(--min="$CANARY_MIN" --fail-on="$CANARY_FAIL_ON")
+        if [ -n "$CANARY_BASELINE" ]; then args+=(--baseline="$CANARY_BASELINE"); fi
+        canary "${args[@]}" -- "$CANARY_PATH"
