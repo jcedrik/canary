@@ -9,6 +9,9 @@
   their snippets are masked the same way when loaded. Regenerate them anyway,
   since an older report may hold full keys. SARIF fingerprints of findings on
   such lines change once, so code scanning closes and reopens those alerts.
+- **Performance (JS/TS prompt rule, logging rule):** template-literal
+  interpolations and interpolated names in log strings are found in time
+  linear in the line length, with the same results as before.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.

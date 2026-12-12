@@ -67,11 +67,39 @@ _NOT_CODE = re.compile(
 )
 
 
+_PERCENT_NAME = re.compile(r"%\((\w+)\)")
+
+
 def _keep_interpolations(literal: str) -> str:
-    """Strip a string literal down to its interpolated expressions, so
-    f"user={user_input}" keeps `user_input` but drops the prose."""
-    parts = re.findall(r"\{([^}]+)\}|\$\{([^}]+)\}|%\((\w+)\)", literal)
-    return " ".join(x for tup in parts for x in tup if x)
+    r"""Strip a string literal down to its interpolated expressions, so
+    f"user={user_input}" keeps `user_input` but drops the prose.
+
+    Same result as re.findall(r"\{([^}]+)\}|\$\{([^}]+)\}|%\((\w+)\)"),
+    found in time linear in the literal's length.
+    """
+    out = []
+    n = len(literal)
+    close = -1  # index of the next "}" at or after i; n when there is none
+    i = 0
+    while i < n:
+        c = literal[i]
+        if c == "{" or (c == "$" and literal.startswith("{", i + 1)):
+            start = i + 1 if c == "{" else i + 2
+            if close < start:
+                found = literal.find("}", start)
+                close = n if found < 0 else found
+            if close < n and close > start:
+                out.append(literal[start:close])
+                i = close + 1
+                continue
+        elif c == "%":
+            m = _PERCENT_NAME.match(literal, i)
+            if m:
+                out.append(m.group(1))
+                i = m.end()
+                continue
+        i += 1
+    return " ".join(out)
 
 
 _LOOKS_LIKE_STATEMENT = re.compile(
