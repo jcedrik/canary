@@ -10,9 +10,13 @@
 3. Unconfirmed labels, CANARY-PI-001 only. Numerator: canary's PI-001
    findings labelled TP in bench/results/labels.csv (first-pass). Misses:
    the prompt constructions listed by bench/recall_candidates.py that PI-001
-   does not flag, labelled TP in bench/results/recall_candidates.csv. Every
-   label here comes from an assistant and is unconfirmed, and the candidate
-   net is itself a heuristic, so this is recall against that net.
+   does not flag, labelled TP in bench/results/recall_candidates.csv (one
+   row per prompt). Every label here comes from an assistant and stays
+   unconfirmed until a person runs bench/review_labels.py on both files; the
+   candidate net is itself a heuristic, so this is recall against that net.
+   The ratio of the synthetic suite (level 2) depends only on how many
+   bypasses were written: it shows where the blind spots are, not how often
+   they occur.
 
 Usage:
     python bench/recall.py
@@ -64,22 +68,24 @@ def main() -> int:
     labels = _rows(RES / "labels.csv")
     cands = _rows(RES / "recall_candidates.csv")
     pi = [r for r in labels if r["rule_id"] == "CANARY-PI-001"]
+    labelled = [r for r in labels if _label(r) in {"TP", "FP"}]
 
     print("1. Recall with confirmed labels")
     found = sum(1 for r in pi if _confirmed(r) and _label(r) == "TP")
     missed = sum(1 for r in cands if _confirmed(r) and _label(r) == "TP")
-    if found + missed == 0:
+    if found == 0 or found + missed == 0:
         print("   not measurable with confirmed labels")
         print(
-            f"   (confirmed rows: {sum(map(_confirmed, labels))} of {len(labels)} findings, "
-            f"{sum(map(_confirmed, cands))} of {len(cands)} candidate misses)"
+            f"   (confirmed: {sum(map(_confirmed, labels))} of {len(labelled)} labelled findings, "
+            f"{len(labels)} findings in total; {sum(map(_confirmed, cands))} of "
+            f"{len(cands)} candidate misses)"
         )
     else:
         print(f"   CANARY-PI-001: {found} / {found + missed} = {found / (found + missed):.0%}")
 
     c, n = suite()
     print("2. Recall on the synthetic evasion suite (tests/test_evasion.py, not real code)")
-    print(f"   {c} / {n} = {c / n:.0%}")
+    print(f"   {c} / {n} = {c / n:.0%}  ({c} textbook cases caught, {n - c} bypasses missed)")
 
     tp_found = sum(1 for r in pi if _label(r) == "TP")
     tp_missed = sum(1 for r in cands if _label(r) == "TP")
@@ -87,16 +93,8 @@ def main() -> int:
     print("3. Recall with unconfirmed assistant labels, CANARY-PI-001 only")
     print(
         f"   {tp_found} / {tp_found + tp_missed} = {tp_found / (tp_found + tp_missed):.0%}"
-        f"  (found {tp_found} TP; missed {tp_missed} TP among {len(cands)} candidates; "
+        f"  (found {tp_found} TP; missed {tp_missed} TP among {len(cands)} candidate prompts; "
         f"{unlabelled} candidate(s) unlabelled)"
-    )
-    # Sensitivity: canary's own fix advice is to pass untrusted text as a
-    # separate chat message, so a value inside a message's "content" is a
-    # judgement call. Same figure without those candidates:
-    tp_missed_nc = sum(1 for r in cands if _label(r) == "TP" and r["target"] != '"content":')
-    print(
-        f'   without chat-message "content" candidates: {tp_found} / '
-        f"{tp_found + tp_missed_nc} = {tp_found / (tp_found + tp_missed_nc):.0%}"
     )
     return 0
 

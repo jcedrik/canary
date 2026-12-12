@@ -114,12 +114,23 @@ evidence:
 
 | Evidence | Recall | What it is |
 |---|---|---|
-| Confirmed labels | **not measurable with confirmed labels** | No label has been confirmed by the maintainer yet (0 of 222 findings, 0 of 169 candidate misses). This is the headline figure. |
-| Synthetic evasion suite | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 hand-written bypasses missed. A suite written to evade canary, **not real code**: it says where the blind spots are, not how often they occur. Same numbers from `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
-| Unconfirmed assistant labels, `CANARY-PI-001` only | 31 / 94 = 33% | **Unconfirmed.** Found: the 31 PI-001 findings labelled TP in the first pass. Missed: 63 of the 169 prompt constructions that `bench/recall_candidates.py` lists on the benchmark snapshots and PI-001 does not flag, labelled TP by an assistant. Recall against that candidate net, not against every real issue. Without the candidates inside a chat message's `"content"` (canary's own fix advice puts untrusted text there): 31 / 82 = 38%. |
+| Confirmed labels | **not measurable with confirmed labels** | The headline figure. No label has been confirmed by the maintainer yet (0 of 77 labelled findings, 222 findings in total; 0 of 163 candidate misses). |
+| Synthetic evasion suite | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 hand-written bypasses missed. A suite written to evade canary, **not real code**: the ratio depends only on how many bypasses were written, so it shows where the blind spots are, not how often they occur. `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
+| Unconfirmed assistant labels, `CANARY-PI-001` only | 31 / 92 = 34% | **Unconfirmed.** Found: the 31 PI-001 findings labelled TP in the first pass. Missed: 61 of the 163 candidate prompts that `bench/recall_candidates.py` lists on the benchmark snapshots and PI-001 does not flag, labelled TP by an assistant. |
 
-The candidate list and its labels are in
-[`bench/results/recall_candidates.csv`](bench/results/recall_candidates.csv);
+How the candidate prompts are counted: one row per prompt (every statement
+building the same variable or return value in one function); a prompt
+canary already flags is left out entirely; user and assistant chat-message
+content is left out, because that is canary's own recommended fix. The net is
+a heuristic in its own right (string-built prompts assigned to prompt-like
+names, returns, keyword arguments, system messages), so the figure is recall
+against that net, not against every real issue; prompts assembled by other
+means (template engines, helper classes) are outside it.
+
+The candidates and their labels are in
+[`bench/results/recall_candidates.csv`](bench/results/recall_candidates.csv),
+in the same format as `labels.csv`, so the maintainer confirms them with
+`python bench/review_labels.py --labels bench/results/recall_candidates.csv --work DIR`.
 `python bench/recall_candidates.py --work DIR` regenerates the list from the
 checkouts in `bench/snapshots.txt` and keeps existing labels.
 
