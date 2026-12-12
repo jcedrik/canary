@@ -3,10 +3,9 @@
 ## Unreleased
 
 - **Performance (JS/TS prompt rule):** the pattern that finds prompt-like
-  assignments in JavaScript and TypeScript lines no longer backtracks
-  quadratically, so one very long line can no longer stall a scan. It matches
-  the same lines as before. `tests/test_scan_performance.py` scans single
-  40,000-character lines and requires each scan to finish in under one second.
+  assignments in JavaScript and TypeScript lines now runs in time linear in
+  the line length. It matches the same lines as before.
+  `tests/test_scan_performance.py` times single 40,000-character lines.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
