@@ -221,6 +221,12 @@ class Scanner:
             return
         if content is None:
             return
+        if "\x00" in content and fpath.lower().endswith(".py"):
+            # Python's parser refuses NUL bytes, which would leave the file
+            # without its syntax-based checks; older interpreters still run
+            # the code before the first one. Analyse the file with each NUL
+            # read as a space.
+            content = content.replace("\x00", " ")
         result.files_scanned += 1
         lines = content.splitlines()
         for detector in self.detectors:

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Hardening (Python sources):** a NUL byte in a `.py` file no longer
+  switches off the syntax-based checks for that file. The file is analysed
+  with each NUL read as a space.
 - **Hardening (scanner):** a single-file scan path that is a symlink follows
   the same filters as a symlink met while walking a directory: a target inside
   any directory the walk skips (for example `.git`, `node_modules`, `build`,
