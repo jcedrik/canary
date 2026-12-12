@@ -24,10 +24,17 @@ jobs:
       - run: ruff format --check canary tests
 
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 has no setup-python build for Ubuntu 26.04 (ubuntu-latest),
+    # so only the 3.9 job runs on 24.04; the others stay on the latest image.
+    # Remove the include (and 3.9) when requires-python drops 3.9, or before
+    # GitHub retires the ubuntu-24.04 runner.
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        include:
+          - python-version: "3.9"
+            os: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
