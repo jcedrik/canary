@@ -35,13 +35,12 @@ not read `.ipynb` notebooks, and the cookbooks keep much of their code there.
 The first measurement was humbling. The 0.1.0 detectors produced **2,230
 findings** on those commits; 0.2.0 produces **222**. That drop is not a
 precision gain: 0.1.0's precision was never measured. Part of it is scope:
-**834** of the 2,230 sat in files 0.2.0 no longer reads by default (tests,
-fixtures, docs). The rest went with rule changes: requiring a prompt-like
+**834** of the 2,230 sat in files 0.2.0 no longer reads by default (test
+files and directories, docs, `.github`). On the files both versions read, it
+is **1,396** against 222, about 6x fewer. That part went with rule changes: requiring a prompt-like
 *target* and an input-like *value* before calling something prompt
 injection, dropping words like "message" that match every error string,
-anchoring secret patterns on word boundaries. (The CHANGELOG says 2,231 for
-0.1.0; re-running the 0.1.0 code gives 2,230. The release commit is not
-tagged, which may explain the gap of one.)
+anchoring secret patterns on word boundaries.
 
 Precision is read from findings judged in context, one by one. On the
 first-pass labels, all reviewed rules:
