@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hardening (report output):** `-o/--output` writes only to the given path
+  itself; a path that is a symlink is refused with exit code 2. The GitHub
+  Action removes any existing report file before scanning, so only a report
+  written by this run is uploaded.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name

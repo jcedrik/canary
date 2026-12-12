@@ -219,3 +219,22 @@ def test_no_expression_inside_any_run_script():
                 i += 1
             continue
         i += 1
+
+
+def test_scan_removes_a_report_left_in_the_checkout(tmp_path):
+    """The Scan step must not leave a pre-existing report for the upload step
+    when canary does not write one (the stub writes nothing)."""
+    stale = tmp_path / "canary.sarif"
+    stale.write_text('{"runs": []}')
+    _run_step(tmp_path, _step("Scan"), DEFAULTS)
+    assert not stale.exists() and not stale.is_symlink()
+
+
+def test_scan_removes_a_symlinked_report_without_touching_its_target(tmp_path):
+    target = tmp_path / "target.txt"
+    target.write_text("keep\n")
+    link = tmp_path / "canary.sarif"
+    link.symlink_to(target)
+    _run_step(tmp_path, _step("Scan"), DEFAULTS)
+    assert not link.is_symlink()
+    assert target.read_text() == "keep\n"

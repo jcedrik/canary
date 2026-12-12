@@ -81,6 +81,9 @@ runs:
         CANARY_FAIL_ON: ${{ inputs.fail-on }}
         CANARY_BASELINE: ${{ inputs.baseline }}
       run: |
+        # Never upload a report left over from the checkout: remove it first,
+        # so a scan that writes nothing leaves nothing to upload.
+        rm -f -- "$CANARY_SARIF"
         args=(--format=sarif --output="$CANARY_SARIF" --min="$CANARY_MIN" --fail-on="$CANARY_FAIL_ON")
         if [ -n "$CANARY_BASELINE" ]; then args+=(--baseline="$CANARY_BASELINE"); fi
         canary "${args[@]}" -- "$CANARY_PATH" || true

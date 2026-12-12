@@ -70,6 +70,16 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _write_report(path: str, text: str) -> None:
+    """Create or replace `path` itself, never a file a symlink there points to."""
+    if os.path.islink(path):
+        raise OSError("the output path is a symlink; refusing to write through it")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -92,8 +102,11 @@ def main(argv: list[str] | None = None) -> int:
         out = render_terminal(result)
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as fh:
-            fh.write(out + "\n")
+        try:
+            _write_report(args.output, out + "\n")
+        except OSError as exc:
+            print(f"canary: cannot write report to {args.output}: {exc}", file=sys.stderr)
+            return 2
         if args.format == "text":
             print(f"canary: report written to {args.output}", file=sys.stderr)
     else:
