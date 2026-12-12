@@ -198,7 +198,7 @@ steps:
 Or by hand:
 
 ```yaml
-- run: pip install canary-sast && canary . --format sarif -o canary.sarif || true
+- run: pip install canary-sast && rm -f -- canary.sarif && (canary . --format sarif -o canary.sarif || [ $? -eq 1 ])
 - uses: github/codeql-action/upload-sarif@v3
   with: { sarif_file: canary.sarif }
 - run: canary . --fail-on high

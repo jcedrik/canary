@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import stat
 import sys
+import tempfile
 
 from . import __version__
 from .findings import Severity
@@ -70,6 +72,74 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _under(base: str, path: str) -> bool:
+    try:
+        return os.path.commonpath([base, path]) == base
+    except ValueError:  # different drives on Windows
+        return False
+
+
+def _write_report(path: str, text: str) -> None:
+    """Write the report at `path` without following links a checkout put there.
+
+    Under the current directory (where a checked-out repository lives), the
+    entry at `path` is replaced through a temporary file and an atomic rename:
+    a symlink or hard link already there is replaced, never written through,
+    and a symlinked directory on the way is refused. Outside the current
+    directory the path was chosen by whoever runs canary: a symlink there is
+    followed as usual (``-o /dev/stdout``), and a regular file is still
+    replaced atomically. Character devices and pipes are written directly.
+    """
+    full = os.path.abspath(path)
+    parent = os.path.dirname(full)
+    cwd = os.path.abspath(os.getcwd())
+    in_checkout = _under(cwd, full)
+
+    if in_checkout:
+        step = cwd
+        rel = os.path.relpath(parent, cwd)
+        for part in [] if rel == os.curdir else rel.split(os.sep):
+            step = os.path.join(step, part)
+            if os.path.islink(step):
+                raise OSError(f"{step} is a symlink; refusing to write the report through it")
+    elif os.path.islink(full):
+        with open(full, "w", encoding="utf-8") as fh:  # chosen by the caller
+            fh.write(text)
+        return
+
+    try:
+        st = os.lstat(full)
+    except OSError:
+        st = None
+    if (
+        st is not None
+        and (stat.S_ISCHR(st.st_mode) or stat.S_ISFIFO(st.st_mode))
+        and not in_checkout
+    ):
+        with open(full, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return
+
+    if st is not None and stat.S_ISREG(st.st_mode):
+        mode = stat.S_IMODE(st.st_mode)
+    else:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
+    fd, tmp = tempfile.mkstemp(prefix=".canary-report-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, full)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -92,8 +162,11 @@ def main(argv: list[str] | None = None) -> int:
         out = render_terminal(result)
 
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as fh:
-            fh.write(out + "\n")
+        try:
+            _write_report(args.output, out + "\n")
+        except OSError as exc:
+            print(f"canary: cannot write report to {args.output}: {exc}", file=sys.stderr)
+            return 2
         if args.format == "text":
             print(f"canary: report written to {args.output}", file=sys.stderr)
     else:
