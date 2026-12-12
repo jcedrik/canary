@@ -334,6 +334,10 @@ out of code and logs, tools scoped to the minimum) is mechanical enough to
 automate. canary is that automation, measured against real code so the
 numbers above mean something.
 
+## Security
+
+To report a vulnerability in canary itself, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

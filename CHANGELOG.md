@@ -5,6 +5,12 @@
 - **Hardening (text report):** control and line-separator characters from
   scanned file names and source lines are shown escaped (`\x1b`, `\x0a`)
   in the text report, so its line structure is fixed.
+- **Hardening (scanner):** when scanning a directory, a symlinked file is
+  read only if its target is inside the scanned tree and not inside a
+  directory the walk skips (`.git`, `node_modules`, test directories unless
+  `--include-tests`); other symlinked files are skipped and counted
+  (`skipped_symlinks` in JSON and SARIF properties, and in the text header).
+  A scan path that is itself a symlink is handled by a separate change.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name
