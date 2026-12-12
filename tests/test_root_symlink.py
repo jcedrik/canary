@@ -155,7 +155,7 @@ def test_current_directory_entered_through_the_link_is_refused(layout, capsys, m
     _refused(capsys, ".")
 
 
-def test_relative_path_from_an_aliased_cwd_is_refused(layout, capsys, monkeypatch, tmp_path):
+def test_paths_from_an_aliased_current_directory_are_refused(layout, capsys, monkeypatch, tmp_path):
     ws, outside = layout
     ws_alias = tmp_path / "ws_alias"
     ws_alias.symlink_to(ws, target_is_directory=True)
@@ -197,3 +197,38 @@ def test_relative_github_workspace_is_shown_as_an_absolute_path(layout, capsys, 
     monkeypatch.setenv("GITHUB_WORKSPACE", ".")
     assert main(["out", "--format", "json"]) == 2
     _refused(capsys, "out", workspace=os.getcwd())
+
+
+def test_link_that_leaves_and_comes_back_inside_is_scanned(layout, capsys):
+    ws, outside = layout
+    (ws / "out").symlink_to(outside, target_is_directory=True)
+    (outside / "back").symlink_to(ws / "src", target_is_directory=True)
+    assert main(["out/back", "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1
+
+
+def test_inside_link_then_dotdot_out_is_scanned(layout, capsys):
+    # The link stays inside; leaving happens through `..`, not the link.
+    ws, _ = layout
+    (ws / "alias").symlink_to(ws / "src", target_is_directory=True)
+    assert main(["alias/../..", "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 2
+
+
+def test_relative_and_chained_link_targets_are_refused(layout, capsys):
+    ws, _ = layout
+    (ws / "out").symlink_to(os.path.join("..", "outside"), target_is_directory=True)
+    (ws / "chain").symlink_to("out", target_is_directory=True)
+    for arg in ("out", "chain", "chain/sub", "../ws/out", "src/../out"):
+        assert main([arg, "--format", "json"]) == 2, arg
+        _refused(capsys, arg)
+
+
+@pytest.mark.parametrize("pwd", ["src", "."])
+def test_pwd_that_is_not_the_current_directory_is_ignored(layout, capsys, monkeypatch, pwd):
+    # A stale or relative $PWD must not become the base for relative paths.
+    ws, outside = layout
+    (ws / "out").symlink_to(outside, target_is_directory=True)
+    monkeypatch.setenv("PWD", str(ws / pwd) if pwd == "src" else pwd)
+    assert main(["out", "--format", "json"]) == 2
+    _refused(capsys, "out")

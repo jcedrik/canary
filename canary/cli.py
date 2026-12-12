@@ -102,21 +102,44 @@ def _logical_cwd() -> str:
     return cwd
 
 
+def _same_or_inside(path: str, top: os.stat_result) -> bool:
+    """True if `path` or one of its parents is the directory `top`, compared
+    by device and inode so that case and aliases do not matter."""
+    cur = path
+    while True:
+        try:
+            st = os.stat(cur)
+        except OSError:
+            st = None
+        if st is not None and (st.st_dev, st.st_ino) == (top.st_dev, top.st_ino):
+            return True
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return False
+        cur = parent
+
+
 def _root_link_escapes(path: str, workspace: str) -> bool:
     """True if the directory `path` resolves outside `workspace` and, on the
-    way, a symbolic link took it from inside the workspace to outside it.
+    way, a link took it from inside the workspace to outside it.
 
     The path is followed one component at a time, as the caller spelled it
-    (relative paths from the logical current directory). A path that leaves
-    the workspace without a link (an absolute path elsewhere, or `..`) is the
-    caller's choice and is not refused.
+    (relative paths from the logical current directory). A step counts as a
+    link when resolving it changes it (symbolic links, and junctions on
+    Windows). A path that leaves the workspace without a link (an absolute
+    path elsewhere, or `..`) is the caller's choice and is not refused.
     """
     if not os.path.isdir(path):
         return False
-    ws_real = os.path.realpath(workspace)
-    if _under(ws_real, os.path.realpath(path)):
+    try:
+        top = os.stat(workspace)
+    except OSError:
+        return False
+    if _same_or_inside(os.path.realpath(path), top):
         return False
     spelled = path if os.path.isabs(path) else os.path.join(_logical_cwd(), path)
+    if os.name == "nt":  # Windows applies `..` to the path as typed
+        spelled = os.path.normpath(spelled)
     drive, rest = os.path.splitdrive(spelled)
     cur = drive + os.sep
     seps = os.sep + (os.altsep or "")
@@ -125,7 +148,8 @@ def _root_link_escapes(path: str, workspace: str) -> bool:
             continue
         step = os.path.join(cur, part)
         nxt = os.path.realpath(step)
-        if os.path.islink(step) and _under(ws_real, cur) and not _under(ws_real, nxt):
+        redirected = part != ".." and os.path.normcase(nxt) != os.path.normcase(step)
+        if redirected and _same_or_inside(cur, top) and not _same_or_inside(nxt, top):
             return True
         cur = nxt
     return False

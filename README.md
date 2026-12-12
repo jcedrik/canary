@@ -172,9 +172,11 @@ canary ./my-app --include-tests                  # also scan tests/ and fixtures
 
 Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage error.
 A directory scan path that leads from inside the workspace (`$GITHUB_WORKSPACE`
-in GitHub Actions, else the current directory) to outside it through a
-symbolic link is refused with exit code `2`; name the target directly if that
-is intended.
+when it names a directory, else the current directory) to outside it through
+a symbolic link is refused with exit code `2`; name the target directly if that
+is intended. The path is checked as typed, from the shell's `$PWD`; a current
+directory that a program entered through a link (for example a CI step's
+working directory) is not detected.
 
 Inline suppression, when a finding is accepted on purpose:
 
