@@ -49,7 +49,7 @@ a plain-language *why* and a concrete *fix*.
 Measured on ten public LLM application repositories (Google ADK samples,
 openai-agents-python, anthropic-cookbook, vanna, crewAI examples,
 chat-langchain, Chainlit cookbook, pydantic-ai, mem0, open_deep_research),
-4,525 files, every reviewed finding read in context. Full tables and the
+4,525 files, every reviewed finding read in context (first-pass labels, see below). Full tables and the
 per-finding labels are in [`bench/RESULTS.md`](bench/RESULTS.md) and
 [`bench/results/labels.csv`](bench/results/labels.csv).
 

@@ -1,7 +1,9 @@
 # Exact commits scanned by the benchmark: the last commit on each default
 # branch before 2026-10-10T23:59:59Z, i.e. what the October 10 clones held.
 # canary 0.2.0 on these commits reproduces bench/results/summary.json file for
-# file and finding for finding (see bench/RESULTS.md).
+# file and finding for finding: run
+#   python -m canary.cli <checkout> --format json --fail-on critical
+# on each checkout and compare with bench/results/summary.json.
 # repo                              commit
 google/adk-samples                  d079ffce2046e22641eb3110cab52c8e976d038f
 openai/openai-agents-python         125efa029b4bfd84238bd2c4fd69c3406f802663
