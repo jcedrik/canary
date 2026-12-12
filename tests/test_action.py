@@ -1,15 +1,16 @@
-"""action.yml must not let an input value run shell commands.
+"""action.yml must not let an input value run shell commands or add options.
 
 GitHub expands ``${{ ... }}`` expressions as text before the shell sees a
 ``run:`` script, so an input such as ``x"; touch pwned; echo "`` placed
-directly in a script becomes code. This test renders every ``run:`` step of
+directly in a script becomes code. These tests render every ``run:`` step of
 the composite action the way the runner does (expressions in the script and
-in ``env:`` are substituted; env values reach the shell as variables), runs
-it with stub ``canary`` / ``pip`` commands, and checks that hostile inputs
-are passed through as plain arguments.
+in ``env:`` are substituted; env values reach the shell as variables), run it
+with stub ``canary`` / ``pip`` commands, and check, for every input and every
+hostile payload, that nothing runs and that the value reaches the tool as one
+argument in the expected place.
 
-No YAML library is used (canary has no dependencies); the small parser below
-only understands the shapes action.yml uses.
+No YAML library is used (canary has no dependencies); the parser below only
+understands the shapes action.yml uses and fails on any other ``run:`` form.
 """
 
 from __future__ import annotations
@@ -30,6 +31,11 @@ pytestmark = pytest.mark.skipif(
 )
 
 _EXPR = re.compile(r"\$\{\{\s*([^}]+?)\s*\}\}")
+_RUN = re.compile(r"^(\s*)(?:- )?run:(.*)$")
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
 
 
 def _steps(text: str) -> list[dict]:
@@ -40,7 +46,7 @@ def _steps(text: str) -> list[dict]:
     while i < len(lines):
         line = lines[i]
         stripped = line.strip()
-        indent = len(line) - len(line.lstrip())
+        indent = _indent(line)
         if stripped.startswith("- "):
             cur = {"name": "", "env": {}, "run": None}
             steps.append(cur)
@@ -50,19 +56,19 @@ def _steps(text: str) -> list[dict]:
             cur["name"] = stripped.split(":", 1)[1].strip()
         elif cur is not None and stripped == "env:":
             i += 1
-            while i < len(lines) and len(lines[i]) - len(lines[i].lstrip()) > indent:
+            while i < len(lines) and _indent(lines[i]) > indent:
                 key, value = lines[i].strip().split(":", 1)
                 cur["env"][key.strip()] = value.strip()
                 i += 1
             continue
-        elif cur is not None and stripped.startswith("run: |"):
+        elif cur is not None and stripped.startswith("run:"):
+            style = stripped[len("run:") :].strip()
+            assert style == "|", f"unsupported run: form {style!r} in step {cur['name']!r}"
             body, i = [], i + 1
-            while i < len(lines) and (
-                not lines[i].strip() or len(lines[i]) - len(lines[i].lstrip()) > indent
-            ):
+            while i < len(lines) and (not lines[i].strip() or _indent(lines[i]) > indent):
                 body.append(lines[i])
                 i += 1
-            width = min(len(b) - len(b.lstrip()) for b in body if b.strip())
+            width = min(_indent(b) for b in body if b.strip())
             cur["run"] = "\n".join(b[width:] for b in body)
             continue
         i += 1
@@ -81,57 +87,135 @@ def _render(template: str, inputs: dict[str, str]) -> str:
     return _EXPR.sub(sub, template)
 
 
-HOSTILE = {
-    "path": 'x"; touch "$PWNED"; echo "',
-    "baseline": "b.json; touch $PWNED",
-    "sarif-file": "out.sarif$(touch $PWNED)",
-    "min": "info`touch $PWNED`",
+DEFAULTS = {
+    "path": "src",
+    "baseline": "",
+    "sarif-file": "canary.sarif",
+    "min": "info",
     "fail-on": "high",
-    "version": '0.2.0"; touch "$PWNED"; echo "',
-    "upload-sarif": "false",
+    "version": "0.2.0",
+    "upload-sarif": "true",
 }
+PAYLOADS = [
+    'x"; touch "$PWNED"; echo "',
+    "x$(touch $PWNED)",
+    "x`touch $PWNED`",
+    "x; touch $PWNED",
+    "x\ntouch $PWNED",
+    "-o /tmp/clobbered --version",
+    "a b *",
+]
+SHELL_INPUTS = ["path", "baseline", "sarif-file", "min", "fail-on", "version"]
 
 
-@pytest.mark.parametrize("step_index", range(3))
-def test_hostile_inputs_do_not_run_commands(tmp_path, step_index):
-    steps = _steps(ACTION.read_text(encoding="utf-8"))
-    assert len(steps) == 3, [s["name"] for s in steps]
-    step = steps[step_index]
-
+def _run_step(tmp_path: Path, step: dict, inputs: dict, canary_exit: int = 0):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     stub_dir = tmp_path / "bin"
-    stub_dir.mkdir()
+    stub_dir.mkdir(exist_ok=True)
     log = tmp_path / "calls.log"
-    for tool in ("canary", "pip"):
+    for tool, code in (("canary", canary_exit), ("pip", 0)):
         stub = stub_dir / tool
         stub.write_text(
-            f'#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done >> "{log}"\nexit 0\n'
+            "#!/bin/sh\n"
+            f'printf "%s\\036" "{tool}" "$@" >> "{log}"\n'
+            f'printf "\\035" >> "{log}"\n'
+            f"exit {code}\n"
         )
         stub.chmod(0o755)
-
     pwned = tmp_path / "PWNED"
     env = {
         "PATH": f"{stub_dir}{os.pathsep}{os.environ['PATH']}",
         "PWNED": str(pwned),
         "HOME": str(tmp_path),
+        "GITHUB_ACTION_PATH": str(ROOT),
     }
-    env.update({k: _render(v, HOSTILE) for k, v in step["env"].items()})
-    script = _render(step["run"], HOSTILE)
-    subprocess.run(
-        ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script],
+    env.update({k: _render(v, inputs) for k, v in step["env"].items()})
+    proc = subprocess.run(
+        [
+            "bash",
+            "--noprofile",
+            "--norc",
+            "-e",
+            "-o",
+            "pipefail",
+            "-c",
+            _render(step["run"], inputs),
+        ],
         cwd=tmp_path,
         env=env,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert not pwned.exists(), f"step {step['name']!r} ran a command from an input"
-    args = log.read_text().splitlines() if log.exists() else []
-    if re.search(r"^\s*canary\s", step["run"], re.M):
-        assert HOSTILE["path"] in args, f"step {step['name']!r} did not pass the path verbatim"
+    calls = []
+    if log.exists():
+        for record in log.read_text().split("\035"):
+            if record:
+                calls.append(record.split("\036")[:-1])
+    return proc, calls, pwned
 
 
-def test_no_input_expression_inside_run_scripts():
-    for step in _steps(ACTION.read_text(encoding="utf-8")):
-        assert "${{" not in step["run"], (
-            f"step {step['name']!r} expands an expression in its script"
-        )
+def _step(name_prefix: str) -> dict:
+    steps = _steps(ACTION.read_text(encoding="utf-8"))
+    assert [s["name"].split()[0] for s in steps] == ["Install", "Scan", "Gate"]
+    return next(s for s in steps if s["name"].startswith(name_prefix))
+
+
+@pytest.mark.parametrize("payload", PAYLOADS)
+@pytest.mark.parametrize("field", SHELL_INPUTS)
+@pytest.mark.parametrize("step_name", ["Install", "Scan", "Gate"])
+def test_hostile_input_is_one_argument_and_runs_nothing(tmp_path, step_name, field, payload):
+    inputs = dict(DEFAULTS, **{field: payload})
+    _, calls, pwned = _run_step(tmp_path, _step(step_name), inputs)
+    assert not pwned.exists(), f"{step_name}: {field}={payload!r} ran a command"
+    if step_name == "Install":
+        assert calls == [["pip", "install", "-q", f"canary-sast=={inputs['version']}"]], calls
+        return
+    assert len(calls) == 1, calls
+    call = calls[0]
+    assert call[0] == "canary"
+    args = call[1:]
+    assert args[-2:] == ["--", inputs["path"]], args
+    opts = args[:-2]
+    assert f"--min={inputs['min']}" in opts
+    assert f"--fail-on={inputs['fail-on']}" in opts
+    if inputs["baseline"]:
+        assert f"--baseline={inputs['baseline']}" in opts
+    else:
+        assert not any(o.startswith("--baseline") for o in opts)
+    if step_name == "Scan":
+        assert f"--output={inputs['sarif-file']}" in opts
+        assert "--format=sarif" in opts
+    assert all(o.startswith("--") and "=" in o for o in opts), opts
+
+
+def test_version_source_installs_from_the_action_path(tmp_path):
+    _, calls, _ = _run_step(tmp_path, _step("Install"), dict(DEFAULTS, version="source"))
+    assert calls == [["pip", "install", "-q", str(ROOT)]]
+
+
+def test_scan_never_fails_and_gate_propagates_the_exit_code(tmp_path):
+    scan, _, _ = _run_step(tmp_path / "s", _step("Scan"), DEFAULTS, canary_exit=1)
+    gate, _, _ = _run_step(tmp_path / "g", _step("Gate"), DEFAULTS, canary_exit=1)
+    ok, _, _ = _run_step(tmp_path / "o", _step("Gate"), DEFAULTS, canary_exit=0)
+    assert scan.returncode == 0
+    assert gate.returncode == 1
+    assert ok.returncode == 0
+
+
+def test_no_expression_inside_any_run_script():
+    """Every ${{ }} in action.yml sits in env:, with:, if: or outputs, never in
+    a run: line or block, whatever its YAML style."""
+    lines = ACTION.read_text(encoding="utf-8").splitlines()
+    i = 0
+    while i < len(lines):
+        m = _RUN.match(lines[i])
+        if m:
+            assert "${{" not in m.group(2), f"line {i + 1}: expression in run:"
+            base = len(m.group(1)) + (2 if lines[i].lstrip().startswith("- ") else 0)
+            i += 1
+            while i < len(lines) and (not lines[i].strip() or _indent(lines[i]) > base):
+                assert "${{" not in lines[i], f"line {i + 1}: expression inside a run: script"
+                i += 1
+            continue
+        i += 1
