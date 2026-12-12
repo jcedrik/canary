@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Hardening (reports):** a report stays proportional to the scanned code.
+  A rule reports a line at most once, and a snippet longer than 400
+  characters is cut (with `…`) after credential-shaped values are masked.
+  Baselines from older reports still match: their snippets get the same
+  treatment when loaded.
 - **Hardening (scanner):** a single-file scan path that is a symlink follows
   the same filters as a symlink met while walking a directory: a target inside
   any directory the walk skips (for example `.git`, `node_modules`, `build`,

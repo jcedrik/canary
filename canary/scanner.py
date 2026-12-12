@@ -79,6 +79,19 @@ _MAX_BYTES = 1_000_000  # skip files larger than ~1MB (likely data, not code)
 _SUPPRESS = re.compile(r"(?:#|//)\s*canary:\s*ignore(?:\s+([A-Z0-9\-, ]+))?", re.IGNORECASE)
 
 
+_MAX_SNIPPET = 400  # characters of a source line shown in a finding
+
+
+def _display_snippet(snippet: str) -> str:
+    """The snippet as reported: credential-shaped values masked first, then
+    cut to _MAX_SNIPPET characters so a very long line cannot swell the
+    report. Masking runs before the cut so no partial key is left."""
+    snippet = redact_secrets(snippet)
+    if len(snippet) > _MAX_SNIPPET:
+        snippet = snippet[:_MAX_SNIPPET] + "\u2026"
+    return snippet
+
+
 def _read_text(fpath: str) -> Optional[str]:
     """Return the text of a regular file of at most _MAX_BYTES, else None.
 
@@ -138,9 +151,9 @@ class Scanner:
             return set()
         keys = set()
         for f in data.get("findings", []):
-            # Masking is idempotent, so a snippet from an older report (masked
-            # less, or not at all) gives the same key as a new one.
-            snippet = redact_secrets(f.get("snippet", ""))
+            # Masking and the cut are idempotent, so a snippet from an older
+            # report (masked less or not at all, or not cut) gives the same key.
+            snippet = _display_snippet(f.get("snippet", ""))
             keys.add((f.get("rule_id", ""), f.get("file_path", ""), snippet))
         return keys
 
@@ -223,10 +236,17 @@ class Scanner:
             return
         result.files_scanned += 1
         lines = content.splitlines()
+        seen: set[tuple[str, int]] = set()
         for detector in self.detectors:
             try:
                 for finding in detector.scan_file(fpath, content):
-                    finding.snippet = redact_secrets(finding.snippet)
+                    # One finding per rule and line: the report points at the
+                    # line, and its size stays proportional to the file's.
+                    key = (finding.rule_id, finding.line)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    finding.snippet = _display_snippet(finding.snippet)
                     if self._suppressed(finding, lines):
                         result.suppressed += 1
                         continue
