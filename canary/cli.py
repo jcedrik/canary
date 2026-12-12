@@ -81,22 +81,54 @@ def _under(base: str, path: str) -> bool:
 
 def _workspace() -> str:
     """The directory a scan is expected to stay in: $GITHUB_WORKSPACE in
-    GitHub Actions, else the current directory."""
-    return os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
+    GitHub Actions (when it names a directory), else the current directory."""
+    ws = os.environ.get("GITHUB_WORKSPACE")
+    if ws and os.path.isdir(ws):
+        return os.path.abspath(ws)
+    return os.getcwd()
+
+
+def _logical_cwd() -> str:
+    """The current directory as the shell spelled it ($PWD), when that names
+    the same directory; it keeps the links the caller went through."""
+    pwd = os.environ.get("PWD")
+    cwd = os.getcwd()
+    if pwd and os.path.isabs(pwd):
+        try:
+            if os.path.samefile(pwd, cwd):
+                return pwd
+        except OSError:
+            pass
+    return cwd
 
 
 def _root_link_escapes(path: str, workspace: str) -> bool:
-    """True if `path` is a directory named inside `workspace` that, through a
-    symbolic link, resolves to a place outside it. A path the caller names
-    outside the workspace is their choice and is not refused."""
+    """True if the directory `path` resolves outside `workspace` and, on the
+    way, a symbolic link took it from inside the workspace to outside it.
+
+    The path is followed one component at a time, as the caller spelled it
+    (relative paths from the logical current directory). A path that leaves
+    the workspace without a link (an absolute path elsewhere, or `..`) is the
+    caller's choice and is not refused.
+    """
     if not os.path.isdir(path):
         return False
-    named = os.path.abspath(path)
-    ws_named = os.path.abspath(workspace)
     ws_real = os.path.realpath(workspace)
-    if not (_under(ws_named, named) or _under(ws_real, named)):
+    if _under(ws_real, os.path.realpath(path)):
         return False
-    return not _under(ws_real, os.path.realpath(path))
+    spelled = path if os.path.isabs(path) else os.path.join(_logical_cwd(), path)
+    drive, rest = os.path.splitdrive(spelled)
+    cur = drive + os.sep
+    seps = os.sep + (os.altsep or "")
+    for part in "".join(os.sep if c in seps else c for c in rest).split(os.sep):
+        if part in ("", "."):
+            continue
+        step = os.path.join(cur, part)
+        nxt = os.path.realpath(step)
+        if os.path.islink(step) and _under(ws_real, cur) and not _under(ws_real, nxt):
+            return True
+        cur = nxt
+    return False
 
 
 def _write_report(path: str, text: str) -> None:
@@ -169,9 +201,9 @@ def main(argv: list[str] | None = None) -> int:
     workspace = _workspace()
     if _root_link_escapes(args.path, workspace):
         print(
-            f"canary: refusing to scan {args.path}: it is a symbolic link that "
-            f"leads outside the workspace ({workspace}). Scan the target directly "
-            "if that is intended.",
+            f"canary: refusing to scan {args.path}: it leads outside the workspace "
+            f"({workspace}) through a symbolic link. Scan the target directly if "
+            "that is intended.",
             file=sys.stderr,
         )
         return 2

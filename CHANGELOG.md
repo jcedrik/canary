@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- **Change (scan path):** a directory scan path named inside the workspace
-  (`$GITHUB_WORKSPACE` when set, else the current directory) that resolves
-  outside it through a symbolic link is now refused with exit code 2 and a
-  message saying so. A link that stays inside the workspace, and a path named
-  outside it, are scanned as before. To scan a link's target on purpose, pass
-  the target path.
+- **Change (scan path):** a directory scan path that leads from inside the
+  workspace (`$GITHUB_WORKSPACE` when it names a directory, else the current
+  directory) to outside it through a symbolic link is now refused with exit
+  code 2 and a message saying so. The path is followed as typed, relative
+  paths from the shell's current directory (`$PWD`). A link that stays inside
+  the workspace, and a path that leaves it without a link (an absolute path
+  elsewhere, `..`), are scanned as before. To scan a link's target on purpose,
+  pass the target path. A single-file scan path is handled by a separate
+  change.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
