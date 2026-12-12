@@ -1,8 +1,8 @@
 """A scan root reached through a symbolic link must stay in the workspace.
 
 The workspace is $GITHUB_WORKSPACE when set (GitHub Actions), else the
-current directory. A directory named inside it that resolves outside it is
-refused with exit code 2 and a clear message. A link that stays inside, and
+current directory. A directory or file named inside it that resolves outside
+it through a link is refused with exit code 2 and a clear message. A link that stays inside, and
 a path the caller names outside the workspace, are scanned as before.
 """
 
@@ -268,3 +268,62 @@ def test_containment_falls_back_to_paths(layout, monkeypatch, failure):
     monkeypatch.undo()
     assert inside(os.path.realpath(ws / "src"))
     assert not inside(os.path.realpath(outside / "sub"))
+
+
+# Single-file scan paths follow the same rule.
+
+
+def test_file_link_leading_outside_is_refused(layout, capsys):
+    ws, outside = layout
+    (ws / "f.py").symlink_to(outside / "sub" / "a.py")
+    assert main(["f.py", "--format", "json"]) == 2
+    _refused(capsys, "f.py", workspace=os.getcwd())
+
+
+def test_file_reached_through_a_directory_link_is_refused(layout, capsys):
+    ws, outside = layout
+    (ws / "out").symlink_to(outside, target_is_directory=True)
+    for arg in ("out/sub/a.py", str(ws / "out" / "sub" / "a.py")):
+        assert main([arg, "--format", "json"]) == 2, arg
+        _refused(capsys, arg)
+
+
+def test_file_link_with_a_relative_target_is_refused(layout, capsys):
+    ws, _ = layout
+    (ws / "f.py").symlink_to(os.path.join("..", "outside", "sub", "a.py"))
+    assert main(["f.py", "--format", "json"]) == 2
+    _refused(capsys, "f.py")
+
+
+def test_file_link_inside_the_workspace_is_scanned(layout, capsys):
+    ws, _ = layout
+    (ws / "f.py").symlink_to(ws / "src" / "a.py")
+    assert main(["f.py", "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1
+
+
+def test_regular_file_is_scanned(layout, capsys):
+    assert main(["src/a.py", "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1
+
+
+def test_file_named_outside_the_workspace_is_scanned(layout, capsys):
+    _, outside = layout
+    assert main([str(outside / "sub" / "a.py"), "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1
+
+
+def test_file_link_to_a_link_leading_outside_is_refused(layout, capsys):
+    ws, outside = layout
+    (ws / "f.py").symlink_to(outside / "sub" / "a.py")
+    (ws / "chain.py").symlink_to("f.py")
+    assert main(["chain.py", "--format", "json"]) == 2
+    _refused(capsys, "chain.py")
+
+
+def test_file_link_that_leaves_and_comes_back_is_scanned(layout, capsys):
+    ws, outside = layout
+    (outside / "back.py").symlink_to(ws / "src" / "a.py")
+    (ws / "f.py").symlink_to(outside / "back.py")
+    assert main(["f.py", "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1

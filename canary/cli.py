@@ -135,17 +135,17 @@ def _inside_workspace(workspace: str) -> Callable[[str], bool]:
 
 
 def _root_link_escapes(path: str, workspace: str) -> bool:
-    """True if the directory `path` resolves outside `workspace` and, on the
-    way, a symbolic link took it from inside the workspace to outside it.
+    """True if `path` (a directory or a file) resolves outside `workspace`
+    and, on the way, a symbolic link took it from inside the workspace to
+    outside it.
 
     The path is followed one component at a time, as the caller spelled it
     (relative paths from the logical current directory). A step counts as a
     link when resolving it changes it; on Windows that also covers junctions
-    (not tested in CI, which runs on Linux). A path that leaves the workspace without a link (an absolute
-    path elsewhere, or `..`) is the caller's choice and is not refused.
+    (not tested in CI, which runs on Linux). A path that leaves the workspace
+    without a link (an absolute path elsewhere, or `..`) is the caller's
+    choice and is not refused.
     """
-    if not os.path.isdir(path):
-        return False
     inside = _inside_workspace(workspace)
     if inside(os.path.realpath(path)):
         return False
