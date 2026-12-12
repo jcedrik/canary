@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Change (scan path):** a directory scan path named inside the workspace
+  (`$GITHUB_WORKSPACE` when set, else the current directory) that resolves
+  outside it through a symbolic link is now refused with exit code 2 and a
+  message saying so. A link that stays inside the workspace, and a path named
+  outside it, are scanned as before. To scan a link's target on purpose, pass
+  the target path.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
@@ -22,7 +28,6 @@
   directory the walk skips (`.git`, `node_modules`, test directories unless
   `--include-tests`); other symlinked files are skipped and counted
   (`skipped_symlinks` in JSON and SARIF properties, and in the text header).
-  A scan path that is itself a symlink is handled by a separate change.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name

@@ -79,6 +79,26 @@ def _under(base: str, path: str) -> bool:
         return False
 
 
+def _workspace() -> str:
+    """The directory a scan is expected to stay in: $GITHUB_WORKSPACE in
+    GitHub Actions, else the current directory."""
+    return os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
+
+
+def _root_link_escapes(path: str, workspace: str) -> bool:
+    """True if `path` is a directory named inside `workspace` that, through a
+    symbolic link, resolves to a place outside it. A path the caller names
+    outside the workspace is their choice and is not refused."""
+    if not os.path.isdir(path):
+        return False
+    named = os.path.abspath(path)
+    ws_named = os.path.abspath(workspace)
+    ws_real = os.path.realpath(workspace)
+    if not (_under(ws_named, named) or _under(ws_real, named)):
+        return False
+    return not _under(ws_real, os.path.realpath(path))
+
+
 def _write_report(path: str, text: str) -> None:
     """Write the report at `path` without following links a checkout put there.
 
@@ -145,6 +165,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if not os.path.exists(args.path):
         print(f"canary: path not found: {args.path}", file=sys.stderr)
+        return 2
+    workspace = _workspace()
+    if _root_link_escapes(args.path, workspace):
+        print(
+            f"canary: refusing to scan {args.path}: it is a symbolic link that "
+            f"leads outside the workspace ({workspace}). Scan the target directly "
+            "if that is intended.",
+            file=sys.stderr,
+        )
         return 2
 
     min_sev = Severity.from_name(args.min)
