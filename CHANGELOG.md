@@ -7,6 +7,16 @@
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
   `\x0a`, `\u202e`, `\xff`) in the text report, so its line structure and
   reading order are fixed. Other non-ASCII text and tabs are unchanged.
+- **Hardening (report output):** under the current directory, `-o/--output`
+  writes the report through a temporary file and an atomic rename, so an
+  existing entry at that path (a symlink, a hard link) is replaced rather than
+  written through, and a symlinked directory on the way is refused (exit
+  code 2). Outside the current directory the path is the caller's choice, so
+  `-o /dev/stdout` keeps working. A new report file gets the usual
+  `0666 & ~umask` mode; an existing file keeps its mode. The GitHub Action
+  removes any existing report file before scanning and stops with canary's
+  own error if the scan fails (exit code above 1); the README's manual
+  recipe does the same.
 - **Hardening (scanner):** when scanning a directory, a symlinked file is
   read only if its target is inside the scanned tree and not inside a
   directory the walk skips (`.git`, `node_modules`, test directories unless
