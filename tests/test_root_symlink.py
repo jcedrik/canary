@@ -1,8 +1,8 @@
 """A scan root reached through a symbolic link must stay in the workspace.
 
 The workspace is $GITHUB_WORKSPACE when set (GitHub Actions), else the
-current directory. A directory named inside it that resolves outside it is
-refused with exit code 2 and a clear message. A link that stays inside, and
+current directory. A directory or file named inside it that resolves outside
+it through a link is refused with exit code 2 and a clear message. A link that stays inside, and
 a path the caller names outside the workspace, are scanned as before.
 """
 
@@ -310,4 +310,20 @@ def test_regular_file_is_scanned(layout, capsys):
 def test_file_named_outside_the_workspace_is_scanned(layout, capsys):
     _, outside = layout
     assert main([str(outside / "sub" / "a.py"), "--format", "json"]) == 0
+    assert _files_scanned(capsys) == 1
+
+
+def test_file_link_to_a_link_leading_outside_is_refused(layout, capsys):
+    ws, outside = layout
+    (ws / "f.py").symlink_to(outside / "sub" / "a.py")
+    (ws / "chain.py").symlink_to("f.py")
+    assert main(["chain.py", "--format", "json"]) == 2
+    _refused(capsys, "chain.py")
+
+
+def test_file_link_that_leaves_and_comes_back_is_scanned(layout, capsys):
+    ws, outside = layout
+    (outside / "back.py").symlink_to(ws / "src" / "a.py")
+    (ws / "f.py").symlink_to(outside / "back.py")
+    assert main(["f.py", "--format", "json"]) == 0
     assert _files_scanned(capsys) == 1
