@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 
 from .findings import ScanResult, Severity
 
@@ -23,6 +24,33 @@ _RESET = "\033[0m"
 _BOLD = "\033[1m"
 
 
+# Bidirectional formatting characters: they cannot add lines, but they can
+# reorder how a path or a line number is displayed.
+_BIDI = (
+    set("\u061c\u200e\u200f")
+    | {chr(c) for c in range(0x202A, 0x202F)}
+    | {chr(c) for c in range(0x2066, 0x206A)}
+)
+
+
+def _inert(text: str) -> str:
+    """Escape control, line-separator and bidi characters (tab excepted) so
+    text taken from scanned files cannot add lines or terminal sequences to
+    the report, or reorder it on screen. Bytes that were not valid UTF-8
+    (decoded as surrogates) are shown as ``\\xNN``."""
+    out = []
+    for ch in text:
+        code = ord(ch)
+        cat = unicodedata.category(ch)
+        if 0xDC80 <= code <= 0xDCFF:  # surrogateescape of an undecodable byte
+            out.append(f"\\x{code - 0xDC00:02x}")
+        elif ch != "\t" and (cat in ("Cc", "Zl", "Zp", "Cs") or ch in _BIDI):
+            out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def _use_color() -> bool:
     return sys.stdout.isatty()
 
@@ -35,6 +63,8 @@ def render_terminal(result: ScanResult) -> str:
         return f"{code}{text}{_RESET}" if color else text
 
     header = f"canary — scanned {result.files_scanned} file(s)"
+    if result.skipped_symlinks:
+        header += f", skipped {result.skipped_symlinks} symlink(s) pointing outside the tree"
     lines.append(c(header, _BOLD))
 
     if not result.findings:
@@ -55,11 +85,11 @@ def render_terminal(result: ScanResult) -> str:
         sev = finding.severity
         tag = c(f"[{sev.label().upper()}]", _COLORS[sev])
         lines.append(f"{tag} {finding.title}  ({finding.rule_id})")
-        lines.append(f"   {finding.file_path}:{finding.line}")
+        lines.append(f"   {_inert(finding.file_path)}:{finding.line}")
         if finding.snippet:
-            lines.append(f"   > {finding.snippet}")
-        lines.append(f"   why: {finding.explanation}")
-        lines.append(f"   fix: {finding.remediation}")
+            lines.append(f"   > {_inert(finding.snippet)}")
+        lines.append(f"   why: {_inert(finding.explanation)}")
+        lines.append(f"   fix: {_inert(finding.remediation)}")
         refs = " / ".join(x for x in (finding.cwe, finding.owasp) if x)
         if refs:
             lines.append(f"   ref: {refs}")
@@ -165,6 +195,7 @@ def render_sarif(result: ScanResult, version: str = "0.2.0") -> str:
                 "properties": {
                     "files_scanned": result.files_scanned,
                     "suppressed": result.suppressed,
+                    "skipped_symlinks": result.skipped_symlinks,
                     "counts_by_owasp": result.count_by_owasp(),
                 },
             }

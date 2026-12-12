@@ -76,6 +76,13 @@ _MAX_BYTES = 1_000_000  # skip files larger than ~1MB (likely data, not code)
 _SUPPRESS = re.compile(r"(?:#|//)\s*canary:\s*ignore(?:\s+([A-Z0-9\-, ]+))?", re.IGNORECASE)
 
 
+def _inside(root_real: str, target: str) -> bool:
+    try:
+        return os.path.commonpath([root_real, target]) == root_real
+    except ValueError:  # different drives on Windows
+        return False
+
+
 class Scanner:
     def __init__(self, baseline: Optional[str] = None, include_tests: bool = False) -> None:
         self.detectors = base.all_detectors()
@@ -110,21 +117,48 @@ class Scanner:
         if os.path.isfile(path):
             self._scan_one(path, result)
             return result
+        # A symlinked file is read only if its target is inside the scanned
+        # tree. Otherwise a pull request could add `a.py -> /outside/file` and
+        # have its lines copied into the report. (Symlinked directories are
+        # not followed: os.walk's default.)
+        root_real = os.path.realpath(path)
         for root, dirs, files in os.walk(path):
             dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
             if not self.include_tests:
                 dirs[:] = [d for d in dirs if d not in _TEST_DIRS]
             for name in files:
                 fpath = os.path.join(root, name)
+                if not self._selected(fpath):
+                    continue
+                if os.path.islink(fpath) and not self._link_allowed(root_real, fpath):
+                    result.skipped_symlinks += 1
+                    continue
                 self._scan_one(fpath, result)
         return result
 
-    def _scan_one(self, fpath: str, result: ScanResult) -> None:
+    def _selected(self, fpath: str) -> bool:
+        """The file-name rules: test files and unscanned extensions are out."""
         if not self.include_tests and _TEST_FILE.search(fpath):
-            return
+            return False
         ext = os.path.splitext(fpath)[1].lower()
         # .env has no "real" extension match above except by name
-        if ext not in _SCANNABLE_EXT and not fpath.endswith(".env"):
+        return ext in _SCANNABLE_EXT or fpath.endswith(".env")
+
+    def _link_allowed(self, root_real: str, fpath: str) -> bool:
+        """A symlinked file is read only if its target is inside the scanned
+        tree and not inside a directory the walk itself would skip (.git,
+        node_modules, and test directories unless --include-tests)."""
+        target = os.path.realpath(fpath)
+        if not _inside(root_real, target):
+            return False
+        skipped = _SKIP_DIRS if self.include_tests else _SKIP_DIRS | _TEST_DIRS
+        parts = os.path.relpath(target, root_real).split(os.sep)
+        if any(p in skipped for p in parts[:-1]):
+            return False
+        return self.include_tests or not _TEST_FILE.search(target)
+
+    def _scan_one(self, fpath: str, result: ScanResult) -> None:
+        if not self._selected(fpath):
             return
         try:
             if os.path.getsize(fpath) > _MAX_BYTES:
