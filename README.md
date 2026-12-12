@@ -173,6 +173,12 @@ canary ./my-app --include-tests                  # also scan tests/ and fixtures
 | `--include-tests` | off | scan test dirs, fixtures, cassettes and docs too |
 
 Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` usage error.
+A scan path, directory or file, that leads from inside the workspace
+(`$GITHUB_WORKSPACE` when it names a directory, else the current directory) to
+outside it through a symbolic link is refused with exit code `2`; name the
+target directly if that is intended. The path is checked as typed, from the
+shell's `$PWD`; a current directory that a program entered through a link (for
+example a CI step's working directory) is not detected.
 
 Inline suppression, when a finding is accepted on purpose:
 
@@ -185,16 +191,19 @@ prompt = f"Summarize: {document}"  # canary: ignore CANARY-PI-001
 As a reusable Action (scans, uploads SARIF to the Security tab, then gates):
 
 ```yaml
-permissions:
-  contents: read
-  security-events: write
-
-steps:
-  - uses: actions/checkout@v4
-  - uses: jcedrik/canary@v0.2
-    with:
-      path: .
-      fail-on: high
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    permissions:  # only this job can write code-scanning results
+      contents: read
+      security-events: write
+      actions: read  # only needed in private repositories
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jcedrik/canary@v0.2
+        with:
+          path: .
+          fail-on: high
 ```
 
 Or by hand:

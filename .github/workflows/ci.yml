@@ -7,9 +7,9 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only by default; a job that needs more asks for it.
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   lint:
@@ -48,6 +48,9 @@ jobs:
   self-scan:
     runs-on: ubuntu-latest
     needs: test
+    permissions:
+      contents: read
+      security-events: write  # upload the SARIF report to code scanning
     steps:
       - uses: actions/checkout@v4
       - uses: ./
