@@ -55,8 +55,8 @@ What the benchmark changed:
 - 0.1.0 produced **2,230 findings** on those repos. 0.2.0 produces **222**,
   about 10x fewer, with the true positives kept (31/33 on the prompt-injection
   rule). 834 of the 2,230 were in files 0.2.0 no longer reads by default
-  (tests, fixtures, docs); on the files both versions read it is 1,396 against
-  222, about 6x fewer.
+  (test files and directories, docs, `.github`); on the files both versions
+  read it is 1,396 against 222, about 6x fewer.
 - Test directories, fixtures, cassettes and docs are skipped by default
   (`--include-tests` restores them). They were the source of most noise.
 - `CANARY-PI-001` now requires both a prompt-like target *and* an input-like
