@@ -3,8 +3,8 @@
 ## Unreleased
 
 - **Performance (JS/TS prompt rule, logging rule):** template-literal
-  interpolations and interpolated names in log strings are found in one pass,
-  in time linear in the line length, with the same results as before.
+  interpolations and interpolated names in log strings are found in time
+  linear in the line length, with the same results as before.
 - **CI:** the workflow's default token is read-only; `security-events: write`
   is granted only to the self-scan job that uploads SARIF. The README's Action
   example sets the permission on the job the same way.

@@ -57,12 +57,14 @@ _JS_PROMPT_TARGET = re.compile(
 
 def _first_template_interpolation(line: str) -> Optional[str]:
     r"""The group re.search(r"`[^`]*\$\{([^}]+)\}[^`]*`", line) would capture,
-    found in one pass so the time stays linear in the line's length.
+    found in time linear in the line's length.
 
     For each opening backtick, from the left, try each "${" before the next
     backtick from the right; it matches when a "}" follows with at least one
     character in between and a backtick follows that "}".
     """
+    if "${" not in line:
+        return None
     n = len(line)
     next_close = [n] * (n + 1)  # first "}" at or after i
     next_tick = [n] * (n + 1)  # first backtick at or after i

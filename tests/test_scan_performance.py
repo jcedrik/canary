@@ -1,8 +1,8 @@
 """Scan time stays linear in line length on JS lines.
 
 Each case below is one line of 40,000 characters in a JS file and must be
-scanned, by the full scanner, in under one second. The pattern must also
-match exactly the lines its earlier form matched.
+scanned, by the full scanner, in under one second. The linear forms must
+give the same results as the regular expressions they replaced.
 """
 
 from __future__ import annotations
@@ -13,7 +13,8 @@ import time
 
 import pytest
 
-from canary.detectors.prompt_injection import _JS_PROMPT_TARGET
+from canary.detectors.guardrails import _keep_interpolations
+from canary.detectors.prompt_injection import _JS_PROMPT_TARGET, _first_template_interpolation
 from canary.scanner import Scanner
 
 N = 40_000
@@ -77,3 +78,33 @@ def test_matches_the_same_lines_as_the_earlier_form():
     for _ in range(20_000):
         line = "".join(rng.choice(_PIECES) for _ in range(rng.randint(0, 12)))
         assert bool(_JS_PROMPT_TARGET.search(line)) == bool(_EARLIER.search(line)), line
+
+
+_EARLIER_TEMPLATE = re.compile(r"`[^`]*\$\{([^}]+)\}[^`]*`")
+_EARLIER_INTERPOLATIONS = re.compile(r"\{([^}]+)\}|\$\{([^}]+)\}|%\((\w+)\)")
+_BRACE_PIECES = [
+    "`",
+    "${",
+    "{",
+    "}",
+    "$",
+    "%(",
+    ")",
+    "a",
+    "user_input",
+    " ",
+    "x}",
+    "%",
+    "(",
+    "\u00e9",
+]
+
+
+def test_template_and_interpolation_scans_match_the_earlier_regexes():
+    rng = random.Random(1)
+    for _ in range(20_000):
+        s = "".join(rng.choice(_BRACE_PIECES) for _ in range(rng.randint(0, 16)))
+        m = _EARLIER_TEMPLATE.search(s)
+        assert _first_template_interpolation(s) == (m.group(1) if m else None), s
+        parts = _EARLIER_INTERPOLATIONS.findall(s)
+        assert _keep_interpolations(s) == " ".join(x for t in parts for x in t if x), s

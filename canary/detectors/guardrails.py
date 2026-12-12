@@ -75,7 +75,7 @@ def _keep_interpolations(literal: str) -> str:
     f"user={user_input}" keeps `user_input` but drops the prose.
 
     Same result as re.findall(r"\{([^}]+)\}|\$\{([^}]+)\}|%\((\w+)\)"),
-    scanned in one pass so the time stays linear in the literal's length.
+    found in time linear in the literal's length.
     """
     out = []
     n = len(literal)
