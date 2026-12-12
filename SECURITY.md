@@ -43,8 +43,7 @@ Action input that can carry data from outside the workflow author's control
 In scope: untrusted input that makes canary read or write files outside the
 scanned tree, run commands, change the job's log, output or exit code in ways
 the workflow author did not ask for, or use CPU or memory far out of
-proportion to its size (for example a crafted line that makes a pattern
-backtrack, or a file that never ends).
+proportion to its size.
 
 Out of scope: issues canary fails to detect in scanned code. Those are
 detection gaps, not vulnerabilities in canary; open a regular issue, or see
