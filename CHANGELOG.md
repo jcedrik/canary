@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Hardening (file reading):** the scanner reads regular files only. A FIFO,
+  device or socket with a scannable name is skipped instead of read, and a
+  file is read no further than one byte past the 1 MB limit, even if it
+  grows after being measured. Text is decoded as before.
 - **Performance (JS/TS prompt rule):** the pattern that finds prompt-like
   assignments in JavaScript and TypeScript lines now runs in time linear in
   the line length. It matches the same lines as before.
