@@ -56,6 +56,8 @@ per-finding labels are in [`bench/RESULTS.md`](bench/RESULTS.md) and
 | | v0.1.0 | v0.2.0 |
 |---|---:|---:|
 | Findings on the same 10 repos | 2,230 | 222 |
+| … in files 0.2.0 skips by default (tests, fixtures, docs) | 834 | not read |
+| … in files both versions read | 1,396 | 222 |
 | `CANARY-PI-001` precision (reviewed) | not measured | 31 / 33 = **94 %** |
 | `CANARY-PII-001` precision (reviewed) | not measured | 2 / 3 |
 | `CANARY-GR-001` precision (sample of 37) | not measured | 9 / 37 = 24 %, hence downgraded to Low |
