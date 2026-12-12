@@ -81,7 +81,7 @@ def test_text_report_mentions_skipped_symlinks_even_without_findings(tmp_path, c
     os.symlink(outside / "secret.py", repo / "innocent.py")
     cli_main([str(repo), "--fail-on", "critical"])
     out = capsys.readouterr().out
-    assert "skipped 1 symlink(s) pointing outside the tree" in out
+    assert "skipped 1 symlink(s) to files outside the tree or in skipped directories" in out
     assert "login" not in out
 
 

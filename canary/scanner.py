@@ -154,6 +154,9 @@ class Scanner:
     def scan_path(self, path: str) -> ScanResult:
         result = ScanResult()
         if os.path.isfile(path):
+            if os.path.islink(path) and not self._file_link_allowed(path):
+                result.skipped_symlinks += 1
+                return result
             self._scan_one(path, result)
             return result
         # A symlinked file is read only if its target is inside the scanned
@@ -182,6 +185,19 @@ class Scanner:
         ext = os.path.splitext(fpath)[1].lower()
         # .env has no "real" extension match above except by name
         return ext in _SCANNABLE_EXT or fpath.endswith(".env")
+
+    def _file_link_allowed(self, fpath: str) -> bool:
+        """A single-file scan path that is a symlink follows the same filters
+        as one met in a directory walk: its target must not sit in a
+        directory the walk skips (.git, node_modules, test directories unless
+        --include-tests), counted from where the link and its target meet."""
+        target = os.path.realpath(fpath)
+        base = os.path.realpath(os.path.dirname(os.path.abspath(fpath)))
+        try:
+            common = os.path.commonpath([base, target])
+        except ValueError:  # different drives on Windows
+            return False
+        return self._link_allowed(common, fpath)
 
     def _link_allowed(self, root_real: str, fpath: str) -> bool:
         """A symlinked file is read only if its target is inside the scanned
