@@ -60,7 +60,7 @@ context. See `bench/RESULTS.md`.
 
 What the benchmark changed:
 
-- 0.1.0 produced **2,231 findings** on those repos. 0.2.0 produces **222**, a
+- 0.1.0 produced **2,230 findings** on those repos. 0.2.0 produces **222**, a
   10x reduction, with the true positives kept (31/33 on the prompt-injection
   rule).
 - Test directories, fixtures, cassettes and docs are skipped by default
