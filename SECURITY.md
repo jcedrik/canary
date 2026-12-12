@@ -17,11 +17,15 @@ What to expect:
 
 - an acknowledgement within 7 days;
 - a fix, or a plan with a timeline, within 30 days for confirmed issues;
-- credit in the release notes and the advisory, if you want it.
+- credit in the CHANGELOG and the advisory, if you want it.
 
 ## Supported versions
 
-Security fixes go into the latest release only.
+Security fixes go into the latest release only. They ship as a patch
+release on PyPI (`canary-sast`), and the GitHub Action's moving minor tag
+(for example `v0.2`) is moved to that release, so `uses: jcedrik/canary@v0.2`
+picks the fix up. Until a fix is released it is listed under "Unreleased" in
+the CHANGELOG.
 
 | Version | Supported |
 |---|---|
@@ -30,11 +34,20 @@ Security fixes go into the latest release only.
 
 ## Scope
 
-In scope: anything that lets content in a scanned repository, or a value
-passed to the CLI or the GitHub Action, read or write outside the scanned
-tree, run commands, change the job's output or exit code, or make the scan
-hang or exhaust resources.
+Trusted: the person or workflow author who runs canary and chooses its
+command-line flags (`--output`, `--baseline` and the like read and write where
+they are told to). Untrusted: the content of the scanned repository, and any
+Action input that can carry data from outside the workflow author's control
+(a branch name, a pull request title).
+
+In scope: untrusted input that makes canary read or write files outside the
+scanned tree, run commands, change the job's log, output or exit code in ways
+the workflow author did not ask for, or use CPU or memory far out of
+proportion to its size (for example a crafted line that makes a pattern
+backtrack, or a file that never ends).
 
 Out of scope: issues canary fails to detect in scanned code. Those are
 detection gaps, not vulnerabilities in canary; open a regular issue, or see
-"What canary misses" in the README.
+"What canary misses" in the README. Vulnerabilities in Python itself, in
+`pip`, or in third-party actions the workflow uses (`actions/*`,
+`github/codeql-action`) should go to those projects.
