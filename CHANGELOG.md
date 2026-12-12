@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-- **Hardening (reports):** every credential-shaped value in a finding's
-  snippet is masked (first and last four characters kept), whichever rule
-  produced the finding and however many values the line holds. Before, only
-  the first value matched by the secrets rule was masked. A baseline made
-  from an older report may no longer match a finding whose line holds such a
-  value; that finding is then reported again.
+- **Hardening (reports):** every value matched by the secrets patterns is
+  masked in a finding's snippet, whichever rule produced the finding and
+  however many such values the line holds; before, only the first value
+  matched by the secrets rule was. Baselines from older reports still match:
+  their snippets are masked the same way when loaded. Regenerate them anyway,
+  since an older report may hold full keys. SARIF fingerprints of findings on
+  such lines change once, so code scanning closes and reopens those alerts.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,

@@ -103,7 +103,10 @@ class Scanner:
             return set()
         keys = set()
         for f in data.get("findings", []):
-            keys.add((f.get("rule_id", ""), f.get("file_path", ""), f.get("snippet", "")))
+            # Masking is idempotent, so a snippet from an older report (masked
+            # less, or not at all) gives the same key as a new one.
+            snippet = redact_secrets(f.get("snippet", ""))
+            keys.add((f.get("rule_id", ""), f.get("file_path", ""), snippet))
         return keys
 
     def _is_baselined(self, finding) -> bool:

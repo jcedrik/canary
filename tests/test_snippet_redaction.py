@@ -14,8 +14,11 @@ from canary.scanner import Scanner
 
 OPENAI = "sk-" + "proj-" + "AbCdEfGhIjKlMnOpQrStUvWx12"
 ANTHROPIC = "sk-" + "ant-" + "ZyXwVuTsRqPoNmLkJiHgFe98"
+OPENAI_2 = "sk-" + "proj-" + "QqWwEeRrTtYyUuIiOoPpAaSs34"
 AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
-KEYS = (OPENAI, ANTHROPIC, AWS)
+GOOGLE = "AIza" + "Sy" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"
+GENERIC = "Zx9" + "Yw8Vu7Ts6Rq5Po4Nm3"
+KEYS = (OPENAI, ANTHROPIC, AWS, OPENAI_2, GOOGLE, GENERIC)
 
 SOURCE = f'''import logging
 logger = logging.getLogger(__name__)
@@ -23,6 +26,8 @@ def f(user, user_input):
     k = "{OPENAI}"; k2 = "{ANTHROPIC}"; k3 = "{AWS}"
     logger.info(f"user {{user.email}} key {OPENAI}")
     prompt = f"Use {OPENAI} to answer {{user_input}}"
+    pair = ("{OPENAI}", "{OPENAI_2}")
+    g = "{GOOGLE}"; password = "{GENERIC}"
 '''
 
 
@@ -64,3 +69,37 @@ def test_masking_keeps_the_ends_and_the_length():
     masked = redact_secrets(f"a = '{OPENAI}'")
     assert masked == "a = '" + OPENAI[:4] + "*" * (len(OPENAI) - 8) + OPENAI[-4:] + "'"
     assert redact_secrets("nothing to hide") == "nothing to hide"
+
+
+def test_same_kind_twice_google_and_generic_are_masked(tmp_path):
+    by_line = {f.line: f for f in _findings(tmp_path)}
+    assert OPENAI not in by_line[7].snippet and OPENAI_2 not in by_line[7].snippet
+    assert GOOGLE not in by_line[8].snippet and GENERIC not in by_line[8].snippet
+
+
+def _baseline_round_trip(tmp_path, capsys, monkeypatch, edit=None):
+    (tmp_path / "a.py").write_text(SOURCE)
+    monkeypatch.chdir(tmp_path)
+    main([".", "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert report["findings"]
+    if edit:
+        edit(report)
+    (tmp_path / "base.json").write_text(json.dumps(report))
+    main([".", "--format", "json", "--baseline", "base.json"])
+    return json.loads(capsys.readouterr().out)
+
+
+def test_baseline_round_trip_hides_every_finding(tmp_path, capsys, monkeypatch):
+    assert _baseline_round_trip(tmp_path, capsys, monkeypatch)["findings"] == []
+
+
+def test_baseline_from_an_older_unmasked_report_still_matches(tmp_path, capsys, monkeypatch):
+    lines = SOURCE.splitlines()
+
+    def unmask(report):
+        # An older report: snippets as the raw source line.
+        for f in report["findings"]:
+            f["snippet"] = lines[f["line"] - 1].strip()
+
+    assert _baseline_round_trip(tmp_path, capsys, monkeypatch, unmask)["findings"] == []
