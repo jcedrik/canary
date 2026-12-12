@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Performance (JS/TS prompt rule, logging rule):** template-literal
+  interpolations and interpolated names in log strings are found in one pass,
+  in time linear in the line length, with the same results as before.
 - **Performance (JS/TS prompt rule):** the pattern that finds prompt-like
   assignments in JavaScript and TypeScript lines now runs in time linear in
   the line length. It matches the same lines as before.

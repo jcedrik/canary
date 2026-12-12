@@ -1,4 +1,4 @@
-"""Scan time stays linear in line length for the JS/TS prompt-target pattern.
+"""Scan time stays linear in line length on JS lines.
 
 Each case below is one line of 40,000 characters in a JS file and must be
 scanned, by the full scanner, in under one second. The pattern must also
@@ -23,6 +23,10 @@ LINES = {
     "words": "ab " * (N // 3),
     "hint-like": "promptx" * (N // 7),
     "near-miss": "a" * N + "prompt",
+    "template-opens": "prompt=`" + "${" * (N // 2),
+    "template-names": "prompt=`" + "${a" * (N // 3),
+    "log-braces": 'console.log("' + "{" * N + '")',
+    "log-template": "console.log(`" + "${" * (N // 2) + "`)",
 }
 
 
