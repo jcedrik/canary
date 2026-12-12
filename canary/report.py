@@ -24,14 +24,27 @@ _RESET = "\033[0m"
 _BOLD = "\033[1m"
 
 
+# Bidirectional formatting characters: they cannot add lines, but they can
+# reorder how a path or a line number is displayed.
+_BIDI = (
+    set("\u061c\u200e\u200f")
+    | {chr(c) for c in range(0x202A, 0x202F)}
+    | {chr(c) for c in range(0x2066, 0x206A)}
+)
+
+
 def _inert(text: str) -> str:
-    """Escape control and line-separator characters (except tab) so text
-    taken from scanned files cannot add lines or terminal sequences to the
-    report."""
+    """Escape control, line-separator and bidi characters (tab excepted) so
+    text taken from scanned files cannot add lines or terminal sequences to
+    the report, or reorder it on screen. Bytes that were not valid UTF-8
+    (decoded as surrogates) are shown as ``\\xNN``."""
     out = []
     for ch in text:
-        if ch != "\t" and unicodedata.category(ch) in ("Cc", "Zl", "Zp"):
-            code = ord(ch)
+        code = ord(ch)
+        cat = unicodedata.category(ch)
+        if 0xDC80 <= code <= 0xDCFF:  # surrogateescape of an undecodable byte
+            out.append(f"\\x{code - 0xDC00:02x}")
+        elif ch != "\t" and (cat in ("Cc", "Zl", "Zp", "Cs") or ch in _BIDI):
             out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}")
         else:
             out.append(ch)

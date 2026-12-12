@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- **Hardening (text report):** control and line-separator characters from
-  scanned file names and source lines are shown escaped (`\x1b`, `\x0a`)
-  in the text report, so its line structure is fixed.
+- **Hardening (text report):** control characters, line separators,
+  bidirectional formatting characters and bytes that are not valid UTF-8,
+  taken from scanned file names and source lines, are shown escaped (`\x1b`,
+  `\x0a`, `\u202e`, `\xff`) in the text report, so its line structure and
+  reading order are fixed. Other non-ASCII text and tabs are unchanged.
 - **Hardening (scanner):** when scanning a directory, a symlinked file is
   read only if its target is inside the scanned tree and not inside a
   directory the walk skips (`.git`, `node_modules`, test directories unless
