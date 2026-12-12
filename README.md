@@ -49,7 +49,7 @@ a plain-language *why* and a concrete *fix*.
 Measured on ten public LLM application repositories (Google ADK samples,
 openai-agents-python, anthropic-cookbook, vanna, crewAI examples,
 chat-langchain, Chainlit cookbook, pydantic-ai, mem0, open_deep_research),
-4,525 files, every reviewed finding read in context. Full tables and the
+4,525 files, every reviewed finding read in context (first-pass labels, see below). Full tables and the
 per-finding labels are in [`bench/RESULTS.md`](bench/RESULTS.md) and
 [`bench/results/labels.csv`](bench/results/labels.csv).
 
@@ -67,6 +67,12 @@ the ones to gate a build on. The guardrail rule is a hint. The generic secret
 rule finds mostly fixtures; the provider-specific ones (`SEC-001..004`) are
 the ones that matter and they produced zero false positives after anchoring.
 Recall is not measured because no ground truth exists for these repositories.
+
+About the labels: the 77 reviewed findings were labelled in a first pass with
+assistant help, and **0 of 77 have been confirmed by the maintainer yet**. The
+precision figures above rest on those first-pass labels until
+`python bench/review_labels.py --work DIR` has been run on them; `bench/RESULTS.md`
+shows the confirmed count per rule.
 
 ## Install
 
@@ -193,6 +199,24 @@ pip install -e .
 python bench/run_benchmark.py      # shallow-clones bench/repos.txt, scans, writes bench/results/
 # review bench/results/labels.csv: set label = TP / FP per row
 python bench/summarize.py          # regenerates bench/RESULTS.md
+```
+
+Confirming the first-pass labels (a person, not an assistant, answers each prompt):
+
+```bash
+python bench/review_labels.py --stats                 # confirmed / first-pass / unreviewed per rule
+python bench/review_labels.py --agreement bench/results/second_pass.csv  # where to look first
+python bench/review_labels.py --work bench/.work      # show each finding in context, answer t / f
+python bench/summarize.py                             # RESULTS.md gains the confirmed count
+```
+
+`--work` points at checkouts of the exact commits in `bench/snapshots.txt`:
+
+```bash
+grep -v '^#' bench/snapshots.txt | while read -r slug sha; do
+  git clone -q --filter=blob:none "https://github.com/$slug" "bench/.work/$slug"
+  git -C "bench/.work/$slug" checkout -q "$sha"
+done
 ```
 
 ## Roadmap
