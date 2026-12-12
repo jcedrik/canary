@@ -66,7 +66,7 @@ What this says, honestly: the prompt-injection and excessive-agency rules are
 the ones to gate a build on. The guardrail rule is a hint. The generic secret
 rule finds mostly fixtures; the provider-specific ones (`SEC-001..004`) are
 the ones that matter and they produced zero false positives after anchoring.
-Recall is not measured because no ground truth exists for these repositories.
+Recall is discussed under [What canary misses](#what-canary-misses).
 
 About the labels: the 77 reviewed findings were labelled in a first pass with
 assistant help, and **0 of 77 have been confirmed by the maintainer yet**. The
@@ -106,6 +106,22 @@ What these rewrites have in common: no taint tracking across statements,
 functions or files, no alias resolution, and keyword heuristics that a
 comment can satisfy. Use canary as a fast first gate next to a data-flow
 tool, not instead of one.
+
+### Recall
+
+`python bench/recall.py` prints three figures, from strongest to weakest
+evidence:
+
+| Evidence | Recall | What it is |
+|---|---|---|
+| Confirmed labels | **not measurable with confirmed labels** | No label has been confirmed by the maintainer yet (0 of 222 findings, 0 of 169 candidate misses). This is the headline figure. |
+| Synthetic evasion suite | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 hand-written bypasses missed. A suite written to evade canary, **not real code**: it says where the blind spots are, not how often they occur. Same numbers from `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
+| Unconfirmed assistant labels, `CANARY-PI-001` only | 31 / 94 = 33% | **Unconfirmed.** Found: the 31 PI-001 findings labelled TP in the first pass. Missed: 63 of the 169 prompt constructions that `bench/recall_candidates.py` lists on the benchmark snapshots and PI-001 does not flag, labelled TP by an assistant. Recall against that candidate net, not against every real issue. Without the candidates inside a chat message's `"content"` (canary's own fix advice puts untrusted text there): 31 / 82 = 38%. |
+
+The candidate list and its labels are in
+[`bench/results/recall_candidates.csv`](bench/results/recall_candidates.csv);
+`python bench/recall_candidates.py --work DIR` regenerates the list from the
+checkouts in `bench/snapshots.txt` and keeps existing labels.
 
 ## Install
 
