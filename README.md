@@ -189,6 +189,7 @@ jobs:
     permissions:  # only this job can write code-scanning results
       contents: read
       security-events: write
+      actions: read  # only needed in private repositories
     steps:
       - uses: actions/checkout@v4
       - uses: jcedrik/canary@v0.2
