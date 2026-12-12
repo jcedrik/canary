@@ -87,7 +87,8 @@ def _read_text(fpath: str) -> Optional[str]:
     scan. The text is decoded as before: UTF-8, undecodable bytes dropped,
     universal newlines.
     """
-    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0)
+    flags |= getattr(os, "O_BINARY", 0)
     fd = os.open(fpath, flags)
     try:
         st = os.fstat(fd)

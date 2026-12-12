@@ -115,6 +115,7 @@ def test_read_is_bounded_even_if_size_is_misreported(tmp_path, monkeypatch):
         b"ok \xff\xfe bad bytes\n",
         "café ‮ text\n".encode(),
         b"",
+        b"a = 1\x1ab = 2\r\n",
     ],
 )
 def test_text_is_decoded_as_before(tmp_path, data):
