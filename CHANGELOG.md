@@ -9,6 +9,27 @@
   their snippets are masked the same way when loaded. Regenerate them anyway,
   since an older report may hold full keys. SARIF fingerprints of findings on
   such lines change once, so code scanning closes and reopens those alerts.
+- **CI:** the workflow's default token is read-only; `security-events: write`
+  is granted only to the self-scan job that uploads SARIF. The README's Action
+  example sets the permission on the job the same way.
+- **Change (scan path):** a scan path, directory or single file, that leads
+  from inside the workspace (`$GITHUB_WORKSPACE` when it names a directory,
+  else the current directory) to outside it through a symbolic link is now
+  refused with exit code 2 and a message saying so. The path is followed as
+  typed, and relative paths are followed from the shell's current directory
+  (`$PWD` when it names the current directory). A current directory that a
+  program entered through a link (for example a CI step's working directory)
+  is not detected. A link that stays inside the workspace, and a path that leaves it without a link
+  (an absolute path elsewhere, `..`), are scanned as before. To scan a link's
+  target on purpose, pass the target path.
+- **Hardening (file reading):** the scanner reads regular files only. A FIFO,
+  device or socket with a scannable name is skipped instead of read, and a
+  file is read no further than one byte past the 1 MB limit, even if it
+  grows after being measured. Text is decoded as before.
+- **Performance (JS/TS prompt rule):** the pattern that finds prompt-like
+  assignments in JavaScript and TypeScript lines now runs in time linear in
+  the line length. It matches the same lines as before.
+  `tests/test_scan_performance.py` times single 40,000-character lines.
 - **Hardening (text report):** control characters, line separators,
   bidirectional formatting characters and bytes that are not valid UTF-8,
   taken from scanned file names and source lines, are shown escaped (`\x1b`,
@@ -29,7 +50,6 @@
   directory the walk skips (`.git`, `node_modules`, test directories unless
   `--include-tests`); other symlinked files are skipped and counted
   (`skipped_symlinks` in JSON and SARIF properties, and in the text header).
-  A scan path that is itself a symlink is handled by a separate change.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name

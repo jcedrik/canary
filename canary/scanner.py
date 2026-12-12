@@ -7,9 +7,11 @@ detectors, so adding a detector costs nothing here.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
+import stat
 from typing import Optional
 
 # Importing the detectors package triggers registration of each detector.
@@ -75,6 +77,39 @@ _MAX_BYTES = 1_000_000  # skip files larger than ~1MB (likely data, not code)
 # Inline suppression: `# canary: ignore CANARY-PI-001` or `# canary: ignore`
 # (bare form silences every rule on that line). Works with // and # comments.
 _SUPPRESS = re.compile(r"(?:#|//)\s*canary:\s*ignore(?:\s+([A-Z0-9\-, ]+))?", re.IGNORECASE)
+
+
+def _read_text(fpath: str) -> Optional[str]:
+    """Return the text of a regular file of at most _MAX_BYTES, else None.
+
+    Anything else (a FIFO, a device, a socket) is not read: the type is
+    checked on the open descriptor, and the read is bounded, so a file that
+    is not what its name says, or that grows, cannot block or exhaust the
+    scan. The text is decoded as before: UTF-8, undecodable bytes dropped,
+    universal newlines.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0)
+    flags |= getattr(os, "O_BINARY", 0)
+    fd = os.open(fpath, flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > _MAX_BYTES:
+            return None
+        chunks = []
+        remaining = _MAX_BYTES + 1
+        while remaining > 0:
+            chunk = os.read(fd, min(remaining, 65536))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+    finally:
+        os.close(fd)
+    data = b"".join(chunks)
+    if len(data) > _MAX_BYTES:
+        return None
+    with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="ignore") as fh:
+        return fh.read()
 
 
 def _inside(root_real: str, target: str) -> bool:
@@ -165,11 +200,10 @@ class Scanner:
         if not self._selected(fpath):
             return
         try:
-            if os.path.getsize(fpath) > _MAX_BYTES:
-                return
-            with open(fpath, encoding="utf-8", errors="ignore") as fh:
-                content = fh.read()
+            content = _read_text(fpath)
         except (OSError, UnicodeError):
+            return
+        if content is None:
             return
         result.files_scanned += 1
         lines = content.splitlines()

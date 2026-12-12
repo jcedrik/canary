@@ -17,6 +17,7 @@ import os
 import stat
 import sys
 import tempfile
+from typing import Callable
 
 from . import __version__
 from .findings import Severity
@@ -77,6 +78,93 @@ def _under(base: str, path: str) -> bool:
         return os.path.commonpath([base, path]) == base
     except ValueError:  # different drives on Windows
         return False
+
+
+def _workspace() -> str:
+    """The directory a scan is expected to stay in: $GITHUB_WORKSPACE in
+    GitHub Actions (when it names a directory), else the current directory."""
+    ws = os.environ.get("GITHUB_WORKSPACE")
+    if ws and os.path.isdir(ws):
+        return os.path.abspath(ws)
+    return os.getcwd()
+
+
+def _logical_cwd() -> str:
+    """The current directory as the shell spelled it ($PWD), when that names
+    the same directory; it keeps the links the caller went through."""
+    pwd = os.environ.get("PWD")
+    cwd = os.getcwd()
+    if pwd and os.path.isabs(pwd):
+        try:
+            if os.path.samefile(pwd, cwd):
+                return pwd
+        except OSError:
+            pass
+    return cwd
+
+
+def _same_or_inside(path: str, top: os.stat_result) -> bool:
+    """True if `path` or one of its parents is the directory `top`, compared
+    by device and inode so that case and aliases do not matter."""
+    cur = path
+    while True:
+        try:
+            st = os.stat(cur)
+        except OSError:
+            st = None
+        if st is not None and (st.st_dev, st.st_ino) == (top.st_dev, top.st_ino):
+            return True
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return False
+        cur = parent
+
+
+def _inside_workspace(workspace: str) -> Callable[[str], bool]:
+    """A test for "this resolved path is in the workspace". By file identity
+    when the workspace has a usable one; otherwise (it cannot be read, or the
+    file system reports no inode numbers) by comparing resolved paths."""
+    try:
+        top = os.stat(workspace)
+    except OSError:
+        top = None
+    if top is not None and top.st_ino:
+        return lambda p: _same_or_inside(p, top)
+    ws_real = os.path.realpath(workspace)
+    return lambda p: _under(ws_real, p)
+
+
+def _root_link_escapes(path: str, workspace: str) -> bool:
+    """True if `path` (a directory or a file) resolves outside `workspace`
+    and, on the way, a symbolic link took it from inside the workspace to
+    outside it.
+
+    The path is followed one component at a time, as the caller spelled it
+    (relative paths from the logical current directory). A step counts as a
+    link when resolving it changes it; on Windows that also covers junctions
+    (not tested in CI, which runs on Linux). A path that leaves the workspace
+    without a link (an absolute path elsewhere, or `..`) is the caller's
+    choice and is not refused.
+    """
+    inside = _inside_workspace(workspace)
+    if inside(os.path.realpath(path)):
+        return False
+    spelled = path if os.path.isabs(path) else os.path.join(_logical_cwd(), path)
+    if os.name == "nt":  # Windows applies `..` to the path as typed
+        spelled = os.path.normpath(spelled)
+    drive, rest = os.path.splitdrive(spelled)
+    cur = drive + os.sep
+    seps = os.sep + (os.altsep or "")
+    for part in "".join(os.sep if c in seps else c for c in rest).split(os.sep):
+        if part in ("", "."):
+            continue
+        step = os.path.join(cur, part)
+        nxt = os.path.realpath(step)
+        redirected = part != ".." and os.path.normcase(nxt) != os.path.normcase(step)
+        if redirected and inside(cur) and not inside(nxt):
+            return True
+        cur = nxt
+    return False
 
 
 def _write_report(path: str, text: str) -> None:
@@ -145,6 +233,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if not os.path.exists(args.path):
         print(f"canary: path not found: {args.path}", file=sys.stderr)
+        return 2
+    workspace = _workspace()
+    if _root_link_escapes(args.path, workspace):
+        print(
+            f"canary: refusing to scan {args.path}: it leads outside the workspace "
+            f"({workspace}) through a symbolic link. Scan the target directly if "
+            "that is intended.",
+            file=sys.stderr,
+        )
         return 2
 
     min_sev = Severity.from_name(args.min)
