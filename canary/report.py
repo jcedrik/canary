@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 
 from .findings import ScanResult, Severity
 
@@ -21,6 +22,20 @@ _COLORS = {
 }
 _RESET = "\033[0m"
 _BOLD = "\033[1m"
+
+
+def _inert(text: str) -> str:
+    """Escape control and line-separator characters (except tab) so text
+    taken from scanned files cannot add lines or terminal sequences to the
+    report."""
+    out = []
+    for ch in text:
+        if ch != "\t" and unicodedata.category(ch) in ("Cc", "Zl", "Zp"):
+            code = ord(ch)
+            out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def _use_color() -> bool:
@@ -55,11 +70,11 @@ def render_terminal(result: ScanResult) -> str:
         sev = finding.severity
         tag = c(f"[{sev.label().upper()}]", _COLORS[sev])
         lines.append(f"{tag} {finding.title}  ({finding.rule_id})")
-        lines.append(f"   {finding.file_path}:{finding.line}")
+        lines.append(f"   {_inert(finding.file_path)}:{finding.line}")
         if finding.snippet:
-            lines.append(f"   > {finding.snippet}")
-        lines.append(f"   why: {finding.explanation}")
-        lines.append(f"   fix: {finding.remediation}")
+            lines.append(f"   > {_inert(finding.snippet)}")
+        lines.append(f"   why: {_inert(finding.explanation)}")
+        lines.append(f"   fix: {_inert(finding.remediation)}")
         refs = " / ".join(x for x in (finding.cwe, finding.owasp) if x)
         if refs:
             lines.append(f"   ref: {refs}")

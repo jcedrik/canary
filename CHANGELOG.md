@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Hardening (text report):** control and line-separator characters from
+  scanned file names and source lines are shown escaped (`\x1b`, `\x0a`)
+  in the text report, so its line structure is fixed.
 - **Security (GitHub Action):** `action.yml` no longer expands
   `${{ inputs.* }}` inside `run:` scripts. Inputs are passed through `env:`
   and quoted, so an input holding quotes or `$( )` (for example a branch name
