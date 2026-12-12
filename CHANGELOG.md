@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Hardening (reports):** every value matched by the secrets patterns is
+  masked in a finding's snippet, whichever rule produced the finding and
+  however many such values the line holds; before, only the first value
+  matched by the secrets rule was. Baselines from older reports still match:
+  their snippets are masked the same way when loaded. Regenerate them anyway,
+  since an older report may hold full keys. SARIF fingerprints of findings on
+  such lines change once, so code scanning closes and reopens those alerts.
 - **Performance (JS/TS prompt rule, logging rule):** template-literal
   interpolations and interpolated names in log strings are found in time
   linear in the line length, with the same results as before.

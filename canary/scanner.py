@@ -17,6 +17,7 @@ from typing import Optional
 # Importing the detectors package triggers registration of each detector.
 from . import detectors  # noqa: F401  (side-effect import)
 from .detectors import base
+from .detectors.secrets import redact_secrets
 from .findings import ScanResult
 
 # Extensions worth scanning. LLM apps live mostly in these.
@@ -137,7 +138,10 @@ class Scanner:
             return set()
         keys = set()
         for f in data.get("findings", []):
-            keys.add((f.get("rule_id", ""), f.get("file_path", ""), f.get("snippet", "")))
+            # Masking is idempotent, so a snippet from an older report (masked
+            # less, or not at all) gives the same key as a new one.
+            snippet = redact_secrets(f.get("snippet", ""))
+            keys.add((f.get("rule_id", ""), f.get("file_path", ""), snippet))
         return keys
 
     def _is_baselined(self, finding) -> bool:
@@ -206,6 +210,7 @@ class Scanner:
         for detector in self.detectors:
             try:
                 for finding in detector.scan_file(fpath, content):
+                    finding.snippet = redact_secrets(finding.snippet)
                     if self._suppressed(finding, lines):
                         result.suppressed += 1
                         continue
