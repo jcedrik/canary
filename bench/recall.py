@@ -6,7 +6,7 @@
    bench/review_labels.py; with none confirmed it is "not measurable".
 2. Synthetic evasion suite. tests/test_evasion.py holds real issues written
    to slip past canary (plus textbook forms it still catches). Caught over
-   total there is a property of that hand-written suite, not of real code.
+   total there is a property of that synthetic suite, not of real code.
 3. Unconfirmed labels, CANARY-PI-001 only. Numerator: canary's PI-001
    findings labelled TP in bench/results/labels.csv (first-pass). Misses:
    the prompt constructions listed by bench/recall_candidates.py that PI-001

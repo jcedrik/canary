@@ -115,7 +115,7 @@ evidence:
 | Evidence | Recall | What it is |
 |---|---|---|
 | Confirmed labels | **not measurable with confirmed labels** | The headline figure. No label has been confirmed by the maintainer yet (0 of 77 labelled findings, 222 findings in total; 0 of 163 candidate misses). |
-| Synthetic evasion suite | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 hand-written bypasses missed. A suite written to evade canary, **not real code**: the ratio depends only on how many bypasses were written, so it shows where the blind spots are, not how often they occur. `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
+| Synthetic evasion suite (49 cases) | 13 / 49 = 27% | `tests/test_evasion.py`: 13 textbook cases caught, 36 bypasses missed. A synthetic suite built to evade canary, **not real code**: the ratio depends only on how many bypasses were written, so it shows where the blind spots are, not how often they occur. `python -m pytest tests/test_evasion.py -q -k "still_caught or known_bypass"` → `13 passed, 2 deselected, 36 xfailed`. |
 | Unconfirmed assistant labels, `CANARY-PI-001` only | 31 / 92 = 34% | **Unconfirmed.** Found: the 31 PI-001 findings labelled TP in the first pass. Missed: 61 of the 163 candidate prompts that `bench/recall_candidates.py` lists on the benchmark snapshots and PI-001 does not flag, labelled TP by an assistant. |
 
 How the candidate prompts are counted: one row per prompt (every statement

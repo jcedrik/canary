@@ -48,7 +48,8 @@ def test_readme_recall_section_matches_script_output():
         assert f"| {fig} |" in section
 
     s = re.search(r"(\d+) textbook cases caught, (\d+) bypasses missed", out)
-    assert f"{s[1]} textbook cases caught, {s[2]} hand-written bypasses missed" in section
+    assert f"{s[1]} textbook cases caught, {s[2]} bypasses missed" in section
+    assert f"| Synthetic evasion suite ({int(s[1]) + int(s[2])} cases) |" in section
 
     u = re.search(r"found (\d+) TP; missed (\d+) TP among (\d+) candidate prompts", out)
     assert f"the {u[1]} PI-001 findings labelled TP" in section
