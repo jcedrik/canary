@@ -68,6 +68,36 @@ rule finds mostly fixtures; the provider-specific ones (`SEC-001..004`) are
 the ones that matter and they produced zero false positives after anchoring.
 Recall is not measured because no ground truth exists for these repositories.
 
+## What canary misses
+
+canary matches shapes, not data flow. Rewrite a real issue into a shape it
+does not know and it goes quiet. [`tests/test_evasion.py`](tests/test_evasion.py)
+holds **34 such rewrites** that canary misses today (and 13 variants it still
+catches). Each miss is a strict `xfail`: the day a change catches one, CI
+fails until the list below is updated.
+
+| Area | Missed when the code ... | Example |
+|---|---|---|
+| Prompt injection (12) | builds the string with `.format()`, `%`, `join`, `+=`, `string.Template` | `prompt = "Answer: {}".format(user_input)` |
+| | assigns to an attribute, an annotated name, or a neutral name | `self.prompt = f"...{user_input}"`, `p = f"...{user_input}"` |
+| | puts the f-string straight into the messages list | `{"role": "system", "content": f"Rules. {user_input}"}` |
+| | renames the input first, or builds the prompt in a helper | `q = request.json["q"]; prompt = f"{q}"` |
+| | (JS/TS) opens the template literal on one line, interpolates on the next | `` const prompt = `...\n ${userInput}` `` |
+| Excessive agency (10) | imports the sink under another name | `from os import system`, `import subprocess as sp` |
+| | calls the sink from a helper, `getattr`, a lambda, or `asyncio.create_subprocess_shell` | `def _do(c): os.system(c)` called by the tool |
+| | registers the tool in another file, or with a fully qualified decorator | `@langchain_core.tools.tool` |
+| | has a validation-sounding word anywhere in the body, even a comment | `# TODO: validate cmd` silences the rule |
+| Secrets (5) | splits the key, or the line contains a placeholder word such as `here`, even inside `everywhere` | `KEY = "sk-..."  # shared everywhere` |
+| | lives on a line over 400 characters, or in `.ipynb` / `.toml` files | notebooks are not scanned at all |
+| PII in logs (5) | uses an f-string (**a bug**: the `f` prefix sticks to the name) | `logger.info(f"signup {email}")` |
+| | logs through `log.` or `_logger.`, at `exception` level, or over several lines | `_logger.info("signup %s", email)` |
+| Scope (2) | sits in a directory skipped by default (`build/`, `testing/`, `docs/`, ...) | `src/build/prompts.py` |
+
+What these rewrites have in common: no taint tracking across statements,
+functions or files, no alias resolution, and keyword heuristics that a
+comment can satisfy. Use canary as a fast first gate next to a data-flow
+tool, not instead of one.
+
 ## Install
 
 ```bash

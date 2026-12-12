@@ -287,3 +287,12 @@ def test_known_bypass(tmp_path, rule, relpath, code):
 def test_case_ids_are_unique():
     ids = [c[0] for c in CAUGHT + BYPASSES]
     assert len(ids) == len(set(ids))
+
+
+def test_readme_counts_match_this_file():
+    """The README section "What canary misses" quotes these counts."""
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    assert f"**{len(BYPASSES)} such rewrites**" in readme
+    assert f"(and {len(CAUGHT)} variants it still" in readme
