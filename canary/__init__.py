@@ -7,5 +7,5 @@ leaked API keys, missing output guardrails, and sensitive data in logs.
 from .findings import Finding, ScanResult, Severity
 from .scanner import Scanner
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["Finding", "ScanResult", "Scanner", "Severity", "__version__"]

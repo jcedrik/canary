@@ -18,7 +18,7 @@ import re
 from collections.abc import Iterable
 
 from ..findings import Finding, Severity
-from .base import Detector, register
+from .base import Detector, numbered_lines, register, source_lines
 
 # Common ways people call an LLM across SDKs. Anchored to method calls that
 # actually invoke a model, not just any reference to the SDK module.
@@ -123,10 +123,11 @@ class MissingGuardrailDetector(Detector):
     category = "Missing Output Guardrails"
 
     def scan_file(self, file_path: str, content: str) -> Iterable[Finding]:
-        if file_path.endswith((".json", ".yaml", ".yml", ".md", ".env")):
+        if file_path.lower().endswith((".json", ".yaml", ".yml", ".md", ".env")):
             return  # data and prose, never a model call
-        lines = content.splitlines()
-        for i, line in enumerate(lines):
+        lines = source_lines(content)
+        for number, line in numbered_lines(file_path, content):
+            i = number - 1
             m = _LLM_CALL.search(line)
             if not m:
                 continue
@@ -174,9 +175,9 @@ class PiiLoggingDetector(Detector):
     category = "PII / Sensitive Data Logging"
 
     def scan_file(self, file_path: str, content: str) -> Iterable[Finding]:
-        if file_path.endswith((".json", ".yaml", ".yml", ".md")):
+        if file_path.lower().endswith((".json", ".yaml", ".yml", ".md")):
             return  # data and prose
-        for i, line in enumerate(content.splitlines(), start=1):
+        for i, line in numbered_lines(file_path, content):
             if not _LOG_CALL.search(line):
                 continue
             if _NOT_CODE.search(line) or _SAFE_LOG_HINT.search(line):

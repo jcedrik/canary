@@ -1,7 +1,82 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12)
 
+A security and hardening release: no new rule. It fixes ways a scanned
+repository could hide code from canary, make it read or write files it
+should not, forge its report or slow it down, and it fixes a script
+injection in the GitHub Action. Upgrade if canary runs on pull requests from
+people you do not fully trust. The list of what was fixed, what is accepted
+and what is still open is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+
+On the ten benchmark snapshots (`bench/snapshots.txt`), 0.2.1 reports the
+same 222 findings in the same 4,525 files as 0.2.0, finding for finding.
+
+- **Docs:** a threat model for canary itself, `docs/THREAT_MODEL.md`, with a
+  test behind every verified statement (`tests/test_threat_model.py`).
+- **Fix (line counting):** only a line feed ends a line (`\r\n` and `\r` are
+  read as one, as before). A form feed, a vertical tab, U+001C to U+001E,
+  U+0085, U+2028 or U+2029 inside a line no longer cuts it in two: that hid
+  the finding from the rules that read line by line (the JS/TS prompt rule,
+  the logging, guardrail and secrets rules) and moved every later line
+  number, which also shifted the tool body the excessive-agency rule reads.
+  In JavaScript and TypeScript, where U+2028 and U+2029 do end a line, the
+  text after one is read as its own statement and reported at the line it
+  sits on. **Baselines:** below such a character, findings of the syntax-based
+  rules used to carry the snippet of another line; they now carry their own,
+  so a baseline entry made for them no longer matches and the finding shows
+  again, once. SARIF fingerprints of those findings change once too.
+- **Fix (file names):** the rules now read `.PY`, `.JS` and the like as they
+  read `.py` and `.js`. Such files were counted as scanned but skipped by the
+  syntax-based rules and the JS/TS prompt rule.
+- **Hardening (Python sources):** a Python file is analysed in each way
+  Python may read it, and the findings are merged. The UTF-8 text, all canary
+  read before, is always the first reading and always analysed. The others:
+  - a byte order mark at the start is dropped (Python's parser refuses it,
+    which left such files without syntax-based checks);
+  - a file whose first two lines declare another encoding (PEP 263, for
+    example `# coding: utf-7`) is also decoded with it, the way a script is
+    decoded (through a text file, 8192 bytes at a time) and the way an
+    imported module is (in one call; a carriage return it produces read as a
+    character, as Python 3.9 to 3.12 mostly do, and as a line end, as 3.13
+    does; not for a file with a NUL byte or declared in punycode, which
+    Python cannot import);
+  - a file with a NUL character, which the parser refuses, is also read with
+    each NUL as a space, glued the way Python 3.9 and 3.10 glue the lines of
+    such a script (after a coding declaration, 3.10 glues only the first
+    lines and then lets a NUL drop the rest of its line), and cut at the
+    first NUL, where a decoded NUL ends an imported module;
+  - a file that ends with a backslash is also read without it: Python 3.9
+    to 3.11 import such a module when its lines end with `\r\n`.
+
+  This follows what CPython 3.9 to 3.13 were seen to do, with
+  `tools/observe_readings.py`; it is not a proof. canary 0.2.0 reported 8 of
+  the 35 files in `tests/python_reading_cases.py`, each of which some
+  interpreter runs; 0.2.1 reports all of them. Limits are listed in
+  `docs/THREAT_MODEL.md` (TM-T5, TM-T6).
+
+  Each reading is a full analysis. Every decoding (the UTF-8 text and the
+  declared ones, at most four) is analysed; the other readings share what
+  is left of 4 million characters per file, most likely first. A reading
+  that does not fit is skipped, and the report counts the file as only
+  partly analysed (`partly_analysed` in JSON and SARIF, and in the text
+  header). A file with many readings can reach that from a few hundred KB.
+  So one file costs at most the analysis of 4 million characters, whatever
+  its size: about 20 s on the densest code found, where an ordinary file
+  costs at most the analysis of its own size (up to 1 MB, about 5 s).
+- **New (reports):** `partly_analysed`, the number of files whose readings
+  did not all fit the scan budget (see above), in the JSON report, the SARIF
+  run properties and, when not zero, the text header.
+- **Hardening (scanner):** warnings Python gives while parsing scanned code
+  (an invalid escape in a string, for example) no longer reach the log, and
+  no longer stop the syntax-based rules when warnings are turned into errors.
+- **Hardening (reports):** a report stays proportional to the scanned code.
+  A rule reports a line at most once, and a snippet longer than 400
+  characters is cut (with `…`) after credential-shaped values are masked.
+  Baselines from older reports still match: their snippets get the same
+  treatment when loaded. SARIF fingerprints of findings on lines longer than
+  400 characters change once, so code scanning closes and reopens those
+  alerts.
 - **Hardening (scanner):** a single-file scan path that is a symlink follows
   the same filters as a symlink met while walking a directory: a target inside
   any directory the walk skips (for example `.git`, `node_modules`, `build`,
