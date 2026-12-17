@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 
 from ..findings import Finding, Severity
-from .base import Detector, register
+from .base import Detector, numbered_lines, register
 
 # (rule_id, label, compiled pattern, severity)
 _SECRET_PATTERNS = [
@@ -77,7 +77,7 @@ class SecretsDetector(Detector):
     category = "Exposed Secrets"
 
     def scan_file(self, file_path: str, content: str) -> Iterable[Finding]:
-        for i, line in enumerate(content.splitlines(), start=1):
+        for i, line in numbered_lines(file_path, content):
             if len(line) > _MAX_LINE or _PLACEHOLDER.search(line) or _KNOWN_PUBLIC.search(line):
                 continue  # skip data blobs and obvious dummy values
             for rule_id, label, pattern, severity in _SECRET_PATTERNS:

@@ -26,7 +26,7 @@ import re
 from collections.abc import Iterable
 
 from ..findings import Finding, Severity
-from .base import Detector, register
+from .base import Detector, register, source_lines
 
 # Decorator names that mark a function as an agent / MCP tool.
 _TOOL_DECORATORS = re.compile(
@@ -101,13 +101,13 @@ class ExcessiveAgencyDetector(Detector):
     category = "Excessive Agency (agent tools)"
 
     def scan_file(self, file_path: str, content: str) -> Iterable[Finding]:
-        if not file_path.endswith(".py"):
+        if not file_path.lower().endswith(".py"):
             return
         try:
             tree = ast.parse(content)
         except SyntaxError:
             return
-        lines = content.splitlines()
+        lines = source_lines(content)
 
         tool_names = self._names_registered_as_tools(tree)
 

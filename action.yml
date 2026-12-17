@@ -42,7 +42,7 @@ inputs:
   version:
     description: "canary-sast version to install from PyPI (or 'source' to use this checkout)"
     required: false
-    default: "0.2.0"
+    default: "0.2.1"
 
 outputs:
   sarif-file:

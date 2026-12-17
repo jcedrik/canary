@@ -105,6 +105,8 @@ class ScanResult:
     skipped_symlinks: int = (
         0  # symlinked files not read: target outside the tree or in a skipped dir
     )
+    # files whose readings did not all fit the scan budget (Scanner._scan_readings)
+    partly_analysed: int = 0
 
     def add(self, finding: Finding) -> None:
         self.findings.append(finding)
@@ -140,6 +142,7 @@ class ScanResult:
             "total_findings": len(self.findings),
             "suppressed": self.suppressed,
             "skipped_symlinks": self.skipped_symlinks,
+            "partly_analysed": self.partly_analysed,
             "counts_by_severity": self.count_by_severity(),
             "counts_by_rule": self.count_by_rule(),
             "counts_by_owasp": self.count_by_owasp(),

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sys
 import unicodedata
+from typing import Optional
 
 from .findings import ScanResult, Severity
 
@@ -65,6 +66,11 @@ def render_terminal(result: ScanResult) -> str:
     header = f"canary — scanned {result.files_scanned} file(s)"
     if result.skipped_symlinks:
         header += f", skipped {result.skipped_symlinks} symlink(s) to files outside the tree or in skipped directories"
+    if result.partly_analysed:
+        header += (
+            f", {result.partly_analysed} file(s) only partly analysed"
+            " (more ways to read them than the scan budget allows)"
+        )
     lines.append(c(header, _BOLD))
 
     if not result.findings:
@@ -123,8 +129,11 @@ _SECURITY_SEVERITY = {  # GitHub's "security-severity" property, 0-10 scale
 }
 
 
-def render_sarif(result: ScanResult, version: str = "0.2.0") -> str:
+def render_sarif(result: ScanResult, version: Optional[str] = None) -> str:
     from .findings import OWASP_LLM_TOP10
+
+    if version is None:
+        from . import __version__ as version
 
     rules: dict[str, dict] = {}
     results = []
@@ -196,6 +205,7 @@ def render_sarif(result: ScanResult, version: str = "0.2.0") -> str:
                     "files_scanned": result.files_scanned,
                     "suppressed": result.suppressed,
                     "skipped_symlinks": result.skipped_symlinks,
+                    "partly_analysed": result.partly_analysed,
                     "counts_by_owasp": result.count_by_owasp(),
                 },
             }

@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from typing import Optional
 
 from ..findings import Finding, Severity
-from .base import Detector, register
+from .base import Detector, numbered_lines, register, source_lines
 
 # Names that suggest a value is destined for an LLM prompt. Deliberately
 # narrow: "message" alone matched error strings and UI text in the v0.1
@@ -93,9 +93,9 @@ class PromptInjectionDetector(Detector):
     category = "Prompt Injection"
 
     def scan_file(self, file_path: str, content: str) -> Iterable[Finding]:
-        if file_path.endswith(".py"):
+        if file_path.lower().endswith(".py"):
             yield from self._scan_python(file_path, content)
-        elif file_path.endswith((".js", ".ts", ".jsx", ".tsx")):
+        elif file_path.lower().endswith((".js", ".ts", ".jsx", ".tsx")):
             yield from self._scan_js_like(file_path, content)
 
     # ---- Python: AST-based ----
@@ -104,7 +104,7 @@ class PromptInjectionDetector(Detector):
             tree = ast.parse(content)
         except SyntaxError:
             return  # don't crash on a file we can't parse
-        lines = content.splitlines()
+        lines = source_lines(content)
 
         for node in ast.walk(tree):
             # Assignment where target name looks prompt-related and value
@@ -169,7 +169,7 @@ class PromptInjectionDetector(Detector):
 
     # ---- JS/TS: regex-based ----
     def _scan_js_like(self, file_path: str, content: str) -> Iterable[Finding]:
-        for i, line in enumerate(content.splitlines(), start=1):
+        for i, line in numbered_lines(file_path, content):
             stripped = line.lstrip()
             if stripped.startswith(("//", "*", "/*")):
                 continue
