@@ -215,6 +215,88 @@ Or by hand:
 - run: canary . --fail-on high
 ```
 
+## Use from a coding agent (MCP)
+
+`canary-mcp` runs canary as a [Model Context Protocol](https://modelcontextprotocol.io)
+server over stdio, so a coding agent (Claude Code, Cursor, VS Code and any
+other MCP client) can scan the code it writes while it writes it. Not on PyPI
+yet: install from a clone until the next release.
+
+```bash
+pip install -e ".[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays dependency-free
+```
+
+| Tool | What it does |
+|---|---|
+| `scan_code` | Scans a code string. A `filename` (`agent.py`, `src/chat.ts`) picks the language; no file is read or written |
+| `scan_path` | Scans a file or directory under the workspace root |
+| `list_rules` | Every rule with its severity, OWASP LLM Top 10 id and CWE |
+| `explain_rule` | One rule: what it detects, why it matters, how to fix it |
+
+A scan returns the CLI's JSON report (`canary --format json`): the same
+findings, rule ids, severities and masked snippets. `include_tests` and
+`min_severity` work like `--include-tests` and `--min`.
+
+Claude Code:
+
+```bash
+claude mcp add --transport stdio canary -- canary-mcp
+```
+
+or, shared with the team, in `.mcp.json` at the project root:
+
+```json
+{
+  "mcpServers": {
+    "canary": { "command": "canary-mcp", "args": ["--root", "${CLAUDE_PROJECT_DIR:-.}"] }
+  }
+}
+```
+
+Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "canary": { "command": "canary-mcp", "args": ["--root", "${workspaceFolder}"] }
+  }
+}
+```
+
+VS Code, in `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "canary": { "type": "stdio", "command": "canary-mcp", "args": ["--root", "${workspaceFolder}"] }
+  }
+}
+```
+
+If `canary-mcp` lives in a virtual environment, give its full path as
+`command`. `--root` defaults to the directory the client starts the server in.
+
+The caller of these tools is a model, and a prompt injection can steer a
+model, so the server is stricter than the CLI:
+
+- **Read-only.** Every tool is marked `readOnlyHint`; nothing is executed,
+  imported or written.
+- **Confined to the workspace.** `scan_path` refuses any path that resolves
+  outside `--root`, through `..`, an absolute path or a symbolic link, before
+  it even checks whether the path exists. Only regular files and directories
+  are scanned, and links inside them follow the CLI's rules.
+- **Bounded.** `scan_code` refuses code over 1,000,000 bytes, the largest file
+  the scanner reads. One call lists at most 200 findings; the counts cover
+  all of them.
+- **No network.** stdio only, no listener; the tests run the server with
+  every socket connection blocked.
+- **Results are data.** Snippets and file names come from the scanned code,
+  and the server tells the agent to read them as data, not instructions.
+
+Without the extra, `canary-mcp` exits with code `2` and prints the `pip`
+command to run. What can still go wrong is in
+[`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) (rows `TM-M1` to `TM-M6`).
+
 ## Example
 
 The bundled [`examples/vulnerable_app`](examples/vulnerable_app/app.py) trips
@@ -337,7 +419,7 @@ done
 - [x] `--baseline` for accepted findings (0.2)
 - [x] Detectors for agent tool exposure (0.2)
 - [ ] KQL export so findings land in Microsoft Sentinel
-- [ ] MCP server so coding agents can scan as they write
+- [x] MCP server so coding agents can scan as they write (unreleased, `canary-mcp`)
 - [ ] Taint tracking across function boundaries
 - [ ] Detector for system prompt leakage (LLM07)
 

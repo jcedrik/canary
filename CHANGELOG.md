@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- **New: MCP server.** `canary-mcp` runs canary as a Model Context Protocol
+  server over stdio, so a coding agent (Claude Code, Cursor, VS Code) can scan
+  code as it writes it. Four read-only tools: `scan_code` (a code string with
+  a file name, no file read or written), `scan_path` (a file or directory
+  under the workspace root), `list_rules` and `explain_rule`. A scan returns
+  the CLI's JSON report: same findings, rule ids, severities and masked
+  snippets. Install with `pip install "canary-sast[mcp]"` (Python 3.10 or
+  later; MCP SDK 1.x from 1.21.2, or 2.x); core canary still has no runtime
+  dependency, and `canary-mcp` without the extra exits with code 2 and says
+  what to install. Config examples in the README, "Use from a coding agent
+  (MCP)".
+- **Security (MCP):** `scan_path` refuses any path that resolves outside the
+  workspace root (`..`, absolute paths, symbolic links) before checking that
+  it exists, and scans only regular files and directories; `scan_code`
+  refuses code over 1,000,000 bytes; one call lists at most 200 findings;
+  stdio only, no network. New rows TM-M1 to TM-M6 in
+  `docs/THREAT_MODEL.md`.
+- **New: rule catalog.** `canary/rules.py` describes every rule (title,
+  severity, OWASP LLM Top 10, CWE, why, fix) without running a scan;
+  `tests/test_rules.py` checks it against what each detector reports.
+- **Internal:** `Scanner.scan_source(name, data)` scans content without a
+  file, through the same code path as a file read from disk.
+- **CI:** the test job installs the `mcp` extra, so the server tests run on
+  Python 3.10 to 3.13 (on 3.9 the extra installs nothing and they are
+  skipped).
+
 ## 0.2.1 (2026-12)
 
 A security and hardening release: no new rule. It fixes ways a scanned
