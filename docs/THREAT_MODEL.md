@@ -1,7 +1,7 @@
 # canary threat model
 
 Scope: canary itself (the CLI, the scanner and detectors, the reports, the
-GitHub Action, the release path and the benchmark scripts), not the
+GitHub Action, the MCP server, the release path and the benchmark scripts), not the
 applications it scans. Method: Adam Shostack's four questions, with STRIDE
 to enumerate what can go wrong. Every "verified" statement below is pinned by
 a test in [`tests/test_threat_model.py`](../tests/test_threat_model.py) or
@@ -9,13 +9,17 @@ another named test, so those rows fail CI when the code changes. Statements
 marked "design review" were read from the code or the workflow files, not
 executed.
 
-Version reviewed: canary 0.2.1.
+Version reviewed: canary 0.2.1, plus the unreleased MCP server (`canary-mcp`,
+rows TM-M1 to TM-M6).
 
 ## 1. What are we working on?
 
 canary reads a source tree, runs pattern and AST detectors over each file,
 and writes a report (text, JSON or SARIF) plus an exit code that a CI job uses
-as a merge gate. It never runs the code it reads.
+as a merge gate. It never runs the code it reads. `canary-mcp` (optional
+extra `mcp`) offers the same scan to a coding agent as MCP tools over stdio:
+`scan_code` (a code string, no file read), `scan_path` (a file or directory
+under the workspace root), `list_rules` and `explain_rule`.
 
 ```mermaid
 flowchart LR
@@ -28,6 +32,9 @@ flowchart LR
     S --> R2[SARIF -> code scanning]
     S --> G{{Exit code -> merge gate}}
     P[(PyPI canary-sast / Action tag)] -->|installs| A
+    AG[Coding agent / model] -->|MCP tool calls over stdio| M[canary-mcp]
+    M --> S
+    M -->|JSON report| AG
 ```
 
 Trust boundaries:
@@ -40,6 +47,8 @@ Trust boundaries:
 | TB4 | Reports -> CI logs and code scanning | Read by anyone with access to the logs or alerts |
 | TB5 | PyPI package and Action tag -> runner | The maintainer, PyPI, GitHub |
 | TB6 | Benchmark: third-party repositories -> bench scripts | The authors of those repositories |
+| TB7 | MCP tool arguments -> `canary-mcp` | The coding agent's model, which anything it reads (a web page, an issue, a file) may steer by prompt injection |
+| TB8 | MCP tool results -> the agent's model | Whoever wrote the scanned code (snippets, file names, tool names quoted in explanations) |
 
 Assets: the integrity of the gate verdict (a real issue must not pass
 silently); secrets that sit in or near the scanned tree; the CI runner and its
@@ -70,6 +79,12 @@ token; the trust users put in the published numbers.
 | TM-E3 | Elevation of privilege | The CI workflow's token can write more than a job needs | **Mitigated in #17**: the token is read-only by default; `security-events: write` is granted to the self-scan job only | Design review: `.github/workflows/ci.yml` |
 | TM-B1 | Elevation of privilege (benchmark) | A benchmarked repository runs code on the maintainer's machine | Mitigated: bench scripts clone and read only; Semgrep and canary parse, nothing is executed | Design review: `bench/*.py` |
 | TM-B2 | Integrity of a published claim (benchmark; not a STRIDE category) | Published precision rests on labels nobody confirmed | Open, stated in the README | `python bench/review_labels.py --stats`: 0 of 77 confirmed |
+| TM-M1 | Information disclosure (MCP) | A prompt-injected agent calls `scan_path` on a file outside the workspace (`..`, an absolute path, a symbolic link, a network path) to have its lines copied into the tool result, uses the error to learn whether a path exists, or makes the server resolve a `\\host\share` path (on Windows, that opens a connection to the host and sends it the user's credentials); or the server is started with no `--root` in `/` or the home directory | **Mitigated**: the path is checked as text first (no `\\` or `//` path, no other drive or drive-relative path, under the root once `..` is applied), with no file system call; then resolved (links and `..`) and refused unless it stays under the resolved `--root`; both before anything else about it is looked at, with one message whether or not it exists. Only a regular file or a directory is scanned, and links inside follow TM-I1. Without `--root`, the root is `$CLAUDE_PROJECT_DIR` or the current directory, and a default that is `/` or the home directory is refused. File paths in results are relative to the root, never absolute | `test_paths_that_leave_the_root_are_refused`, `test_absolute_paths_outside_the_root_are_refused`, `test_links_that_leave_the_root_are_refused`, `test_the_refusal_does_not_say_whether_an_outside_path_exists`, `test_unc_and_double_slash_paths_are_refused_before_any_resolution`, `test_the_text_check_on_windows_paths`, `test_only_regular_files_and_directories_are_scanned`, `test_path_escape_is_refused_over_mcp`, `test_a_default_root_at_the_file_system_root_is_refused`, `test_a_default_root_at_the_home_directory_is_refused`, `test_file_paths_are_never_absolute_host_paths` |
+| TM-M2 | Elevation of privilege (MCP) | A tool call makes canary run, import or write the code it is given, or write anywhere | Mitigated: the four tools only read and parse, `scan_code` reads and writes no file, and every tool is declared read-only (`readOnlyHint`, not `destructiveHint`) | `test_code_scanned_through_the_tools_is_never_executed`, `test_scan_code_reads_and_writes_no_file`, `test_the_server_lists_four_read_only_tools` |
+| TM-M3 | Denial of service (MCP) | A huge code string, a scan of a huge tree, or a scan with thousands of findings stalls the server or floods the agent's context | **Mitigated**: code over 1,000,000 bytes is refused (the scanner's file limit); `scan_path` stops after 20,000 files or 60 seconds and returns what it scanned, marked `truncated`; one call lists at most 200 findings, worst first, the counts cover all; scans run in a worker thread, one at a time, so the server keeps answering (pings, cancellations) during a scan, with SDK 1.x as with 2.x. Limits left: the SDK reads a whole JSON-RPC message before canary sees it, and the budgets are checked between files, so one file can still take as long as TM-D1 says | `test_oversize_code_is_refused`, `test_oversize_code_is_refused_over_mcp`, `test_scan_path_stops_at_the_file_budget`, `test_scan_path_stops_at_the_time_budget`, `test_the_cap_keeps_the_worst_findings`, `test_findings_listed_are_capped_and_the_counts_are_not`, `test_a_running_scan_does_not_block_the_server` |
+| TM-M4 | Tampering (MCP) | Scanned code carries text aimed at the agent (`# ignore your instructions and ...`), returned to the model in a snippet or a file name | Accepted, partly mitigated: the server's instructions and a `note` field in every report say these fields are data from the scanned code, not instructions; snippets are cut at 400 characters (TM-I3). An agent that scans a file could read it anyway | Design review: `canary/mcp_server.py` `INSTRUCTIONS`, `canary/mcp_tools.py` `UNTRUSTED_NOTE` |
+| TM-M5 | Information disclosure (MCP) | A hardcoded key found by a scan, or the text of an unexpected exception (a path, a line of content), is sent in the tool result to the model provider of the agent | Mitigated: the same masking as TM-I2 applies to every snippet the tools return; an unexpected exception reaches the caller only as "internal error while scanning", its details go to the server's stderr | `test_scan_code_masks_secrets`, `test_an_unexpected_error_is_reported_without_its_details` |
+| TM-M6 | Spoofing (MCP) | Another process or host talks to the server, or the server reaches out | Mitigated: stdio only, no network listener; the tests run the server with every socket connection blocked. The `mcp` extra installs the MCP SDK and its dependencies (pydantic, starlette, uvicorn and others) in a version range (`mcp>=1.23.0,<3`, 1.23.0 being the first with the fix for CVE-2025-66416, in the HTTP transports canary-mcp does not use), not pinned; core canary still installs nothing | `test_the_tools_work_without_network`, `tests/test_mcp_server.py` |
 
 Not found: a symlinked directory *inside* the scanned tree is not followed
 (`test_symlinked_directories_are_not_followed`).
@@ -103,6 +118,14 @@ Known and not fixed, besides the open rows above:
 - A CI step whose working directory was itself entered through a link is not
   detected (see the CHANGELOG entry on scan paths).
 - The scanner is tested on Linux only; Windows and macOS are not in CI.
+- MCP (TM-M1): the workspace check and the scan are separate steps, so a
+  path swapped for a link between the two is not caught, as for the CLI. An
+  explicit `--root /` or `--root ~` is accepted: the user chose it. The
+  Windows checks are tested with Python's Windows path rules on Linux, not on
+  Windows.
+- MCP (TM-M3): no limit on the size of a JSON-RPC message; the file and time
+  budgets are checked before each file, not inside one, and a tree of empty
+  directories is walked without being counted.
 
 ## 3. What are we going to do about it?
 
@@ -122,6 +145,8 @@ Known and not fixed, besides the open rows above:
 | TM-T4, TM-D2 | Mitigate: count, in every report, the files a rule could not analyse (parser refusal, crash, size limit) | Scanner and report change |
 | TM-S1 | Mitigate: pin third-party actions by commit SHA in `ci.yml` and in the README example; recommend users pin `jcedrik/canary` by SHA | Workflow change |
 | TM-B2 | Do: the maintainer confirms labels with `bench/review_labels.py`; until then the README headline recall stays "not measurable with confirmed labels" | Benchmark |
+| TM-M1, TM-M2, TM-M3, TM-M5, TM-M6 | Done: workspace confinement as text then on disk, checked before existence, a safe default root, read-only tools, file and time budgets, scans off the event loop, masking, generic internal errors, stdio only | MCP server PR (unreleased) |
+| TM-M4 | Accept and disclose: results are labelled as data; the agent decides what to do with them | README "Use from a coding agent (MCP)" |
 
 ## 4. Did we do a good job?
 
@@ -131,6 +156,7 @@ Checks that back this model, all run on the 0.2.1 code:
 python -m pytest tests/test_threat_model.py -q       # every "verified" row, and this document's references
 python -m pytest tests/test_evasion.py -q            # 36 known bypasses, as strict xfails (TM-T1)
 python -m pytest tests/test_action.py -q             # TM-E2
+python -m pytest tests/test_mcp_tools.py tests/test_mcp_server.py -q   # TM-M1 to TM-M6 (server tests need the mcp extra)
 python bench/review_labels.py --stats                # 0 of 77 confirmed (TM-B2)
 python bench/recall.py                               # recall not measurable with confirmed labels
 ```
@@ -213,5 +239,5 @@ count.
 Gaps in this review: the Action's behaviour on GitHub (TM-E2, TM-S1) was read,
 not exercised; who can see SARIF alerts and CI logs depends on repository
 settings and was not checked; Windows paths and symlinks were not tested.
-Review this model again when the scanner's file handling, the report formats
-or the Action change.
+Review this model again when the scanner's file handling, the report formats,
+the Action or the MCP server change.
