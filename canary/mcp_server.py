@@ -8,14 +8,19 @@ read-only tools: scan_code, scan_path, list_rules and explain_rule. What they
 do, and the checks on their inputs, are in canary/mcp_tools.py; this module
 only registers them with the MCP Python SDK, which is an optional dependency
 (the ``mcp`` extra) so that canary itself keeps zero runtime dependencies.
-Both major versions of the SDK are supported: 1.x (``FastMCP``, from 1.21.2,
-the oldest 1.x whose tests pass with pydantic 2.14) and 2.x (``MCPServer``). The SDK
-needs Python 3.10 or later.
+Both major versions of the SDK are supported: 1.x (``FastMCP``, from 1.23.0,
+the first release with the fix for CVE-2025-66416) and 2.x (``MCPServer``). The
+SDK needs Python 3.10 or later.
+
+Scans run in a worker thread, one at a time, so the server keeps answering
+(pings, cancellations, other requests) while a scan runs, with either SDK.
 """
 
 import argparse
+import functools
 import os
 import sys
+import traceback
 from typing import Annotated, Any, Callable
 
 from . import __version__, mcp_tools
@@ -36,14 +41,33 @@ INSTRUCTIONS = (
 )
 
 
+INTERNAL_ERROR = "internal error while scanning; details are in the server's log (stderr)"
+
+
 class MissingExtra(RuntimeError):
     """The MCP SDK is not installed."""
 
 
-def _sdk() -> tuple:
-    """The server class, its ToolError, ToolAnnotations and pydantic's Field,
-    from whichever major version of the MCP SDK is installed."""
+def guarded(tool_error: type, tool: Callable[..., dict], *args: Any) -> dict:
+    """Run a tool. A refused argument becomes a tool error with its reason.
+    Any other exception becomes a tool error with a fixed message, and its
+    traceback goes to stderr only: an exception's text can quote paths or
+    content that the caller should not get (SDK 1.x would pass it on)."""
     try:
+        return tool(*args)
+    except mcp_tools.ToolInputError as exc:
+        raise tool_error(str(exc)) from None
+    except Exception:
+        traceback.print_exc(file=sys.stderr)
+        raise tool_error(INTERNAL_ERROR) from None
+
+
+def _sdk() -> tuple:
+    """The server class, its ToolError, ToolAnnotations, pydantic's Field
+    and anyio, from whichever major version of the MCP SDK is installed."""
+    try:
+        import anyio
+
         try:  # mcp 2.x
             from mcp.server.mcpserver import MCPServer as server_class
             from mcp.server.mcpserver.exceptions import ToolError
@@ -54,20 +78,21 @@ def _sdk() -> tuple:
         from pydantic import Field
     except ImportError as exc:
         raise MissingExtra(INSTALL_HINT) from exc
-    return server_class, ToolError, ToolAnnotations, Field
+    return server_class, ToolError, ToolAnnotations, Field, anyio
 
 
 def build_server(root: str) -> Any:
     """An MCP server whose path tool is confined to the directory `root`."""
-    server_class, tool_error, tool_annotations, field = _sdk()
+    server_class, tool_error, tool_annotations, field, anyio = _sdk()
+    limiter: list = []  # created on first use, inside the event loop
 
-    def call(tool: Callable[..., dict], *args: Any) -> dict:
-        # A refused argument comes back to the caller as a tool error with its
-        # reason; the SDK would hide the message of any other exception.
-        try:
-            return tool(*args)
-        except mcp_tools.ToolInputError as exc:
-            raise tool_error(str(exc)) from None
+    async def offload(tool: Callable[..., dict], *args: Any) -> dict:
+        # In a worker thread, so a long scan does not block the event loop
+        # (SDK 1.x runs a synchronous tool on it); one scan at a time.
+        if not limiter:
+            limiter.append(anyio.CapacityLimiter(1))
+        work = functools.partial(guarded, tool_error, tool, *args)
+        return await anyio.to_thread.run_sync(work, limiter=limiter[0])
 
     root = os.path.abspath(root)
     server = server_class("canary", instructions=INSTRUCTIONS)
@@ -84,7 +109,7 @@ def build_server(root: str) -> Any:
     )
 
     @server.tool(annotations=read_only)
-    def scan_code(
+    async def scan_code(
         code: Annotated[
             str,
             field(description=f"Source code to scan, at most {mcp_tools.MAX_CODE_BYTES} bytes."),
@@ -103,10 +128,10 @@ def build_server(root: str) -> Any:
         agent tools that run shell or write files, hardcoded API keys, PII in logs,
         unvalidated model output). Returns the same findings, rule ids, severities and
         masked snippets as the canary CLI's JSON report for a file of that name."""
-        return call(mcp_tools.scan_code, code, filename, include_tests, min_severity)
+        return await offload(mcp_tools.scan_code, code, filename, include_tests, min_severity)
 
     @server.tool(annotations=read_only)
-    def scan_path(
+    async def scan_path(
         path: Annotated[
             str,
             field(
@@ -121,14 +146,15 @@ def build_server(root: str) -> Any:
         """Scan a file or directory of the workspace with canary. Returns the canary
         CLI's JSON report: counts by severity, rule and OWASP LLM Top 10 category, and
         each finding with rule id, CWE, why and fix. File paths are relative to the
-        workspace root."""
-        return call(mcp_tools.scan_path, path, root, include_tests, min_severity)
+        workspace root. Findings are listed worst first. A scan stops after
+        20,000 files or 60 seconds and then says so ("truncated")."""
+        return await offload(mcp_tools.scan_path, path, root, include_tests, min_severity)
 
     @server.tool(annotations=read_only)
     def list_rules() -> dict[str, Any]:
         """List every canary rule with its title, severity, OWASP LLM Top 10 id, CWE and
         the languages it covers."""
-        return mcp_tools.list_rules()
+        return guarded(tool_error, mcp_tools.list_rules)
 
     @server.tool(annotations=read_only)
     def explain_rule(
@@ -136,7 +162,7 @@ def build_server(root: str) -> Any:
     ) -> dict[str, Any]:
         """Explain one canary rule: what it detects, why it matters (OWASP LLM Top 10,
         CWE) and how to fix code it flags."""
-        return call(mcp_tools.explain_rule, rule_id)
+        return guarded(tool_error, mcp_tools.explain_rule, rule_id)
 
     return server
 
@@ -149,18 +175,48 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--root",
         default=None,
-        help="Workspace directory that scan_path may read (default: the current directory). "
-        "Paths that resolve outside it are refused.",
+        help="Workspace directory that scan_path may read (default: $CLAUDE_PROJECT_DIR "
+        "when it names a directory, else the current directory; a default that is the file "
+        "system root or the home directory is refused). Paths that resolve outside it are "
+        "refused.",
     )
     p.add_argument("--version", action="version", version=f"canary {__version__}")
     return p
 
 
+def default_root() -> str:
+    """$CLAUDE_PROJECT_DIR (set by Claude Code) when it names a directory,
+    else the current directory."""
+    project = os.environ.get("CLAUDE_PROJECT_DIR")
+    if project and os.path.isdir(project):
+        return project
+    return os.getcwd()
+
+
+def _too_wide(root: str) -> bool:
+    """True for the file system root and the home directory: a client that
+    starts the server there, with no --root, would let a scan reach every
+    file of the user."""
+    real = os.path.realpath(root)
+    if os.path.dirname(real) == real:
+        return True
+    home = os.path.expanduser("~")
+    return home != "~" and os.path.realpath(home) == real
+
+
 def main(argv: "list[str] | None" = None) -> int:
     args = build_parser().parse_args(argv)
-    root = args.root if args.root is not None else os.getcwd()
+    root = args.root if args.root is not None else default_root()
     if not os.path.isdir(root):
         print(f"canary-mcp: workspace root is not a directory: {root}", file=sys.stderr)
+        return 2
+    if args.root is None and _too_wide(root):
+        print(
+            f"canary-mcp: refusing to use {root} as the workspace root by default: it is the "
+            "file system root or the home directory. Pass --root with the project directory "
+            "(or --root with this directory, if that is really intended).",
+            file=sys.stderr,
+        )
         return 2
     try:
         server = build_server(root)

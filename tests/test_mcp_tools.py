@@ -24,10 +24,22 @@ EXAMPLE = "examples/vulnerable_app/app.py"
 FAKE_KEY = "sk-" + "proj-" + "Ab3Cd4Ef5G" * 4
 
 
+_RANK = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1, "Info": 0}
+
+
+def worst_first(findings: list) -> list:
+    """The CLI's findings in the order the tools list them: worst first,
+    file order within a severity."""
+    return sorted(findings, key=lambda f: _RANK[f["severity"]], reverse=True)
+
+
 def _cli_json(capsys, *args: str) -> dict:
+    """The CLI's JSON report, findings in the tools' order."""
     capsys.readouterr()
     cli_main([*args, "--format", "json"])
-    return json.loads(capsys.readouterr().out)
+    report = json.loads(capsys.readouterr().out)
+    report["findings"] = worst_first(report["findings"])
+    return report
 
 
 def _without_note(report: dict) -> dict:
@@ -274,3 +286,114 @@ def test_the_readme_states_the_limits_the_code_applies():
     for n in range(int(first[4:]), int(last[4:]) + 1):
         assert f"| TM-M{n} |" in doc
     assert f"| TM-M{int(last[4:]) + 1} |" not in doc
+
+
+# ---- review fixes: ordering, text checks, display paths, budgets -------------
+
+
+def test_the_cap_keeps_the_worst_findings():
+    n = mcp_tools.MAX_FINDINGS + 50
+    code = "".join(f'prompt{i} = f"x {{user_input}}"\n' for i in range(n))
+    code += f'OPENAI_API_KEY = "{FAKE_KEY}"\n'  # the last line, the only Critical
+    report = mcp_tools.scan_code(code, "many.py")
+    assert report["total_findings"] == n + 1
+    assert len(report["findings"]) == mcp_tools.MAX_FINDINGS
+    assert report["findings"][0]["rule_id"] == "CANARY-SEC-001"
+    assert report["findings"][0]["severity"] == "Critical"
+    # Stable: within a severity, file order.
+    lines = [f["line"] for f in report["findings"][1:]]
+    assert lines == sorted(lines)
+
+
+@pytest.mark.parametrize("path", ["\\\\host\\share\\x.py", "//host/share/x.py", "\\/host/x.py"])
+def test_unc_and_double_slash_paths_are_refused_before_any_resolution(workspace, monkeypatch, path):
+    root, _ = workspace
+    calls = []
+    real_realpath, real_stat = os.path.realpath, os.stat
+
+    def realpath_spy(p, *args, **kwargs):
+        if "host" in str(p):  # the root itself may be resolved: the server chose it
+            calls.append(("realpath", p))
+        return real_realpath(p, *args, **kwargs)
+
+    def stat_spy(p, *args, **kwargs):
+        if "host" in str(p):
+            calls.append(("stat", p))
+        return real_stat(p, *args, **kwargs)
+
+    monkeypatch.setattr(os.path, "realpath", realpath_spy)
+    monkeypatch.setattr(os, "stat", stat_spy)
+    with pytest.raises(ToolInputError, match="outside the workspace"):
+        mcp_tools.scan_path(path, str(root))
+    monkeypatch.undo()
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("src\\a.py", "C:\\ws\\src\\a.py"),
+        ("C:\\ws\\a.py", "C:\\ws\\a.py"),
+        ("c:\\WS\\a.py", "c:\\WS\\a.py"),  # Windows paths ignore case
+        ("D:\\ws\\a.py", None),  # another drive
+        ("C:a.py", None),  # relative to C:'s current directory
+        ("D:a.py", None),
+        ("\\a.py", None),  # the root of the current drive
+        ("\\\\host\\share\\a.py", None),
+        ("//host/share/a.py", None),
+        ("..\\a.py", None),
+        ("src\\..\\..\\a.py", None),
+    ],
+)
+def test_the_text_check_on_windows_paths(monkeypatch, path, expected):
+    import ntpath
+    import types
+
+    fake_os = types.SimpleNamespace(name="nt", path=ntpath, sep="\\")
+    monkeypatch.setattr(mcp_tools, "os", fake_os)
+    got = mcp_tools._lexically_inside(path, "C:\\ws")
+    if expected is None:
+        assert got is None
+    else:
+        assert got is not None and ntpath.normcase(got) == ntpath.normcase(expected)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_file_paths_are_never_absolute_host_paths(workspace, tmp_path):
+    root, _ = workspace
+    os.symlink(root, tmp_path / "ws_link")
+    # The root spelled through a link, the path through the real directory.
+    report = mcp_tools.scan_path(str(root / "app.py"), str(tmp_path / "ws_link"))
+    assert [f["file_path"] for f in report["findings"]] == ["app.py"]
+    assert mcp_tools._display_path("/elsewhere/deep/x.py", str(root)) == "x.py"
+
+
+def _tree(root: Path, files: int) -> None:
+    for i in range(files):
+        (root / f"m{i:02}.py").write_text(f'prompt = f"Answer {i}: {{user_input}}"\n')
+
+
+def test_scan_path_stops_at_the_file_budget(tmp_path, monkeypatch):
+    _tree(tmp_path, 10)
+    full = mcp_tools.scan_path(".", str(tmp_path))
+    assert full["files_scanned"] == 10 and "truncated" not in full
+    monkeypatch.setattr(mcp_tools, "MAX_FILES", 3)
+    report = mcp_tools.scan_path(".", str(tmp_path))
+    assert report["truncated"] is True
+    assert "file budget" in report["truncated_reason"]
+    assert report["files_scanned"] == 3 and report["total_findings"] == 3
+
+
+def test_scan_path_stops_at_the_time_budget(tmp_path, monkeypatch):
+    _tree(tmp_path, 10)
+    monkeypatch.setattr(mcp_tools, "MAX_SECONDS", -1.0)
+    report = mcp_tools.scan_path(".", str(tmp_path))
+    assert report["truncated"] is True
+    assert "time budget" in report["truncated_reason"]
+    assert report["files_scanned"] == 0
+
+
+def test_the_budgets_are_the_documented_ones():
+    assert (mcp_tools.MAX_FILES, mcp_tools.MAX_SECONDS) == (20_000, 60.0)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "after 20,000 files or 60 seconds" in readme
