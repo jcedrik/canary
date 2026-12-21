@@ -8,17 +8,25 @@
   a file name, no file read or written), `scan_path` (a file or directory
   under the workspace root), `list_rules` and `explain_rule`. A scan returns
   the CLI's JSON report: same findings, rule ids, severities and masked
-  snippets. Install with `pip install "canary-sast[mcp]"` (Python 3.10 or
-  later; MCP SDK 1.x from 1.21.2, or 2.x); core canary still has no runtime
+  snippets, listed worst first. Install with `pip install "canary-sast[mcp]"`
+  (Python 3.10 or later; MCP SDK 1.x from 1.23.0, the first release with the
+  fix for CVE-2025-66416, or 2.x); core canary still has no runtime
   dependency, and `canary-mcp` without the extra exits with code 2 and says
   what to install. Config examples in the README, "Use from a coding agent
   (MCP)".
-- **Security (MCP):** `scan_path` refuses any path that resolves outside the
-  workspace root (`..`, absolute paths, symbolic links) before checking that
-  it exists, and scans only regular files and directories; `scan_code`
-  refuses code over 1,000,000 bytes; one call lists at most 200 findings;
-  stdio only, no network. New rows TM-M1 to TM-M6 in
-  `docs/THREAT_MODEL.md`.
+- **Security (MCP):** `scan_path` refuses any path that leaves the workspace
+  root, first as text (`..`, another drive, `\\host` and `//host` network
+  paths, which are never resolved) and then once links are resolved, before
+  checking that it exists, and scans only regular files and directories.
+  Without `--root`, the root is `$CLAUDE_PROJECT_DIR` or the current
+  directory, and a default root that is `/` or the home directory is
+  refused. `scan_code` refuses code over 1,000,000 bytes; `scan_path` stops
+  after 20,000 files or 60 seconds and marks the report `truncated`; one
+  call lists at most 200 findings, worst first. Scans run in a worker
+  thread, one at a time, so the server keeps answering during a scan.
+  Unexpected errors reach the caller only as "internal error while
+  scanning". File paths in results are never absolute. stdio only, no
+  network. New rows TM-M1 to TM-M6 in `docs/THREAT_MODEL.md`.
 - **New: rule catalog.** `canary/rules.py` describes every rule (title,
   severity, OWASP LLM Top 10, CWE, why, fix) without running a scan;
   `tests/test_rules.py` checks it against what each detector reports.

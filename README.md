@@ -234,8 +234,8 @@ pip install -e ".[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays de
 | `explain_rule` | One rule: what it detects, why it matters, how to fix it |
 
 A scan returns the CLI's JSON report (`canary --format json`): the same
-findings, rule ids, severities and masked snippets. `include_tests` and
-`min_severity` work like `--include-tests` and `--min`.
+findings, rule ids, severities and masked snippets, listed worst first.
+`include_tests` and `min_severity` work like `--include-tests` and `--min`.
 
 Claude Code:
 
@@ -258,7 +258,7 @@ Cursor, in `.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "canary": { "command": "canary-mcp", "args": ["--root", "${workspaceFolder}"] }
+    "canary": { "type": "stdio", "command": "canary-mcp", "args": ["--root", "${workspaceFolder}"] }
   }
 }
 ```
@@ -274,20 +274,29 @@ VS Code, in `.vscode/mcp.json`:
 ```
 
 If `canary-mcp` lives in a virtual environment, give its full path as
-`command`. `--root` defaults to the directory the client starts the server in.
+`command`. Without `--root`, the root is `$CLAUDE_PROJECT_DIR` when it names a
+directory (Claude Code sets it), else the directory the client starts the
+server in; a default root that is `/` or your home directory is refused, so
+pass `--root` there.
 
 The caller of these tools is a model, and a prompt injection can steer a
 model, so the server is stricter than the CLI:
 
 - **Read-only.** Every tool is marked `readOnlyHint`; nothing is executed,
   imported or written.
-- **Confined to the workspace.** `scan_path` refuses any path that resolves
-  outside `--root`, through `..`, an absolute path or a symbolic link, before
-  it even checks whether the path exists. Only regular files and directories
-  are scanned, and links inside them follow the CLI's rules.
+- **Confined to the workspace.** `scan_path` refuses any path that leaves
+  `--root`: first as text (`..`, another drive, a `\\host` or `//host`
+  network path, never resolved), then once links are resolved, before it even
+  checks whether the path exists. Only regular files and directories are
+  scanned, and links inside them follow the CLI's rules.
 - **Bounded.** `scan_code` refuses code over 1,000,000 bytes, the largest file
-  the scanner reads. One call lists at most 200 findings; the counts cover
-  all of them.
+  the scanner reads. `scan_path` stops after 20,000 files or 60 seconds and
+  marks the report `truncated`. One call lists at most 200 findings, worst
+  first; the counts cover all of them. Scans run in a worker thread, one at a
+  time, so the server keeps answering while one runs.
+- **Errors say little.** A refused argument comes back with its reason; any
+  other error only as "internal error while scanning", with the details in
+  the server's log.
 - **No network.** stdio only, no listener; the tests run the server with
   every socket connection blocked.
 - **Results are data.** Snippets and file names come from the scanned code,
