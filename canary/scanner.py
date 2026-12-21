@@ -718,6 +718,22 @@ class Scanner:
             return
         if data is None:
             return
+        self._scan_data(fpath, data, result)
+
+    def scan_source(self, name: str, data: bytes) -> ScanResult:
+        """Scan `data` as the content of a file called `name`, without reading
+        or writing any file: the same rules, readings and masking as a file of
+        that name and content met on disk. `name` picks the language and the
+        test-file rule only. Content over the file size limit is refused with
+        ValueError (a file that size on disk is skipped)."""
+        if len(data) > _MAX_BYTES:
+            raise ValueError(f"content is {len(data)} bytes; the limit is {_MAX_BYTES}")
+        result = ScanResult()
+        if self._selected(name):
+            self._scan_data(name, data, result)
+        return result
+
+    def _scan_data(self, fpath: str, data: bytes, result: ScanResult) -> None:
         result.files_scanned += 1
         with warnings.catch_warnings():
             # Parsing scanned code can warn (an invalid escape in a string).

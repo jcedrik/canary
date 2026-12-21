@@ -40,7 +40,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
+      # The mcp extra installs the MCP SDK on 3.10+ and nothing on 3.9, so the
+      # MCP server tests run on 3.10+ and are skipped on 3.9.
+      - run: pip install -e ".[dev,mcp]"
       - run: python -m pytest tests/ -v
 
   # Dogfood: canary scans itself and the example app, and the findings land

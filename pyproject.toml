@@ -27,6 +27,10 @@ dependencies = []  # zero runtime deps — stdlib only, by design
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+# The MCP server (canary-mcp). 1.21.2 is the oldest 1.x SDK whose tests pass
+# with pydantic 2.14. The SDK needs Python 3.10 or later; on 3.9 the
+# extra installs nothing and canary-mcp says so.
+mcp = ["mcp>=1.21.2,<3; python_version >= '3.10'"]
 
 [project.urls]
 Homepage = "https://github.com/jcedrik/canary"
@@ -34,6 +38,7 @@ Issues = "https://github.com/jcedrik/canary/issues"
 
 [project.scripts]
 canary = "canary.cli:main"
+canary-mcp = "canary.mcp_server:cli"
 
 [tool.setuptools.packages.find]
 include = ["canary*"]
