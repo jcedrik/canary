@@ -9,7 +9,7 @@ another named test, so those rows fail CI when the code changes. Statements
 marked "design review" were read from the code or the workflow files, not
 executed.
 
-Version reviewed: canary 0.2.1, plus the unreleased MCP server (`canary-mcp`,
+Version reviewed: canary 0.3.0, which is 0.2.1 plus the MCP server (`canary-mcp`,
 rows TM-M1 to TM-M6).
 
 ## 1. What are we working on?
@@ -66,7 +66,7 @@ token; the trust users put in the published numbers.
 | TM-T6 | Tampering | A NUL character makes the parser refuse a `.py` file (TM-T4) that some interpreters still run: Python 3.9 and 3.10 run it as a script, dropping the text from the NUL to the end of its line and gluing the next line on; a NUL that only appears once the file is decoded ends an imported module there on every version | **Mitigated in 0.2.1**: the file is also analysed with each NUL as a space, glued the way 3.9 does and the way 3.10 does (after a coding declaration, 3.10 glues only the first lines), and cut at the first NUL. Lines over 8191 bytes are modelled for statements that fit on one line only | `tests/test_python_readings.py`; observed with `tools/observe_readings.py` (section 4) |
 | TM-T7 | Tampering | A form feed, or another character `str.splitlines()` cuts at, splits a statement for the line-based rules and moves every later line number | **Fixed in 0.2.1**: only a line feed ends a line; in JS/TS, U+2028 and U+2029 as well | `tests/test_line_separators.py` |
 | TM-T8 | Tampering | A PR plants a symlink or a hard link at the report path, so `-o` writes the report over another file on the runner | **Fixed in #11**: under the current directory the report goes through a temporary file and an atomic rename; a symlinked directory on the way is refused | `tests/test_output_path.py` |
-| TM-S1 | Spoofing | A look-alike package or a moved Action tag delivers other code | Partly mitigated: the Action pins `canary-sast==0.2.1` by default and PyPI uses trusted publishing; the Action tag `v0.2` and third-party actions are referenced by tag or branch (`pypa/gh-action-pypi-publish@release/v1`), not by commit SHA; `pip install build` / `ruff` in CI and the README's manual example are unpinned | Design review: `action.yml`, `.github/workflows/ci.yml`, README |
+| TM-S1 | Spoofing | A look-alike package or a moved Action tag delivers other code | Partly mitigated: the Action pins `canary-sast==0.3.0` by default and PyPI uses trusted publishing; the Action tag `v0.3` and third-party actions are referenced by tag or branch (`pypa/gh-action-pypi-publish@release/v1`), not by commit SHA; `pip install build` / `ruff` in CI and the README's manual example are unpinned | Design review: `action.yml`, `.github/workflows/ci.yml`, README |
 | TM-S2 | Spoofing | A file name or a source line carries escape sequences, line separators or bidirectional characters that forge or hide lines of the text report in the CI log | **Fixed in #12**: they are shown escaped | `tests/test_text_report_escaping.py` |
 | TM-R1 | Repudiation | Nothing records who accepted a suppressed or baselined finding, or why | Design review (no such field exists) | `Scanner._suppressed`, `_load_baseline` |
 | TM-I1 | Information disclosure | A PR adds a symlink to a file outside the scanned tree; canary reads it and copies matching lines (for example a PII log line) into the report and the SARIF upload | **Fixed in #9, #15, #21 and #23**: a symlinked file is read only if its target stays inside the scanned tree and outside skipped directories; a scan path that leaves the workspace through a link is refused; a single-file path follows the same rules. Others are skipped and counted | `test_symlinked_file_outside_the_root_is_not_read`, `tests/test_scanner_symlinks.py`, `tests/test_root_symlink.py`, `tests/test_single_file_links.py` |
@@ -145,7 +145,7 @@ Known and not fixed, besides the open rows above:
 | TM-T4, TM-D2 | Mitigate: count, in every report, the files a rule could not analyse (parser refusal, crash, size limit) | Scanner and report change |
 | TM-S1 | Mitigate: pin third-party actions by commit SHA in `ci.yml` and in the README example; recommend users pin `jcedrik/canary` by SHA | Workflow change |
 | TM-B2 | Do: the maintainer confirms labels with `bench/review_labels.py`; until then the README headline recall stays "not measurable with confirmed labels" | Benchmark |
-| TM-M1, TM-M2, TM-M3, TM-M5, TM-M6 | Done: workspace confinement as text then on disk, checked before existence, a safe default root, read-only tools, file and time budgets, scans off the event loop, masking, generic internal errors, stdio only | MCP server PR (unreleased) |
+| TM-M1, TM-M2, TM-M3, TM-M5, TM-M6 | Done: workspace confinement as text then on disk, checked before existence, a safe default root, read-only tools, file and time budgets, scans off the event loop, masking, generic internal errors, stdio only | MCP server PR (#27), 0.3.0 |
 | TM-M4 | Accept and disclose: results are labelled as data; the agent decides what to do with them | README "Use from a coding agent (MCP)" |
 
 ## 4. Did we do a good job?

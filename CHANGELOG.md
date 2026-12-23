@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12)
 
 - **New: MCP server.** `canary-mcp` runs canary as a Model Context Protocol
   server over stdio, so a coding agent (Claude Code, Cursor, VS Code) can scan

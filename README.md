@@ -200,7 +200,7 @@ jobs:
       actions: read  # only needed in private repositories
     steps:
       - uses: actions/checkout@v4
-      - uses: jcedrik/canary@v0.2
+      - uses: jcedrik/canary@v0.3
         with:
           path: .
           fail-on: high
@@ -428,7 +428,7 @@ done
 - [x] `--baseline` for accepted findings (0.2)
 - [x] Detectors for agent tool exposure (0.2)
 - [ ] KQL export so findings land in Microsoft Sentinel
-- [x] MCP server so coding agents can scan as they write (unreleased, `canary-mcp`)
+- [x] MCP server so coding agents can scan as they write (0.3, `canary-mcp`)
 - [ ] Taint tracking across function boundaries
 - [ ] Detector for system prompt leakage (LLM07)
 
