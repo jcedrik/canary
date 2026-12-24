@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    # Full version tags only. The Action's moving minor tag (v0.3) points at a
-    # commit that is already published, so it must not start a second upload.
+    # Full version tags only (v0.3.0). The Action's moving minor tag (v0.3)
+    # points at a commit that is already published, so it must not start a
+    # second upload. Pre-releases (v0.3.0rc1) do not start it either.
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
     branches: [main]

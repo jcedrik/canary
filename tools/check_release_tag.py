@@ -24,6 +24,10 @@ from typing import Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# The full name of the remote branch. The short "origin/main" would resolve to
+# a tag of that name first, and the publish job fetches every tag.
+MAIN = "refs/remotes/origin/main"
+
 
 def declared_version(root: Path = ROOT) -> str:
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
@@ -33,7 +37,7 @@ def declared_version(root: Path = ROOT) -> str:
     return found.group(1)
 
 
-def on_main(root: Path = ROOT, main: str = "origin/main") -> bool:
+def on_main(root: Path = ROOT, main: str = MAIN) -> bool:
     """True when HEAD is `main` or one of its ancestors."""
     done = subprocess.run(
         ["git", "merge-base", "--is-ancestor", "HEAD", main],
@@ -46,13 +50,13 @@ def on_main(root: Path = ROOT, main: str = "origin/main") -> bool:
     return done.returncode == 0
 
 
-def problem(tag: str, root: Path = ROOT, main: str = "origin/main") -> Optional[str]:
+def problem(tag: str, root: Path = ROOT, main: str = MAIN) -> Optional[str]:
     """Why `tag` must not be published, or None when it may."""
     version = declared_version(root)
     if tag != f"v{version}":
         return f"tag {tag!r} does not match the package version: expected 'v{version}'"
     if not on_main(root, main):
-        return f"the commit tagged {tag} is not on {main}: tag the merge commit"
+        return f"the commit tagged {tag} is not on main ({main}): tag the merge commit"
     return None
 
 
