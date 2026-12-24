@@ -23,14 +23,17 @@ What to expect:
 
 Security fixes go into the latest release only. They ship as a patch
 release on PyPI (`canary-sast`), and the GitHub Action's moving minor tag
-(for example `v0.2`) is moved to that release, so `uses: jcedrik/canary@v0.2`
+(for example `v0.3`) is moved to that release, so `uses: jcedrik/canary@v0.3`
 picks the fix up. Until a fix is released it is listed under "Unreleased" in
 the CHANGELOG.
 
 | Version | Supported |
 |---|---|
-| 0.2.x | yes |
-| < 0.2 | no |
+| 0.3.x | yes |
+| < 0.3 | no |
+
+The Action tag `v0.2` stays on 0.2.1 and gets no more fixes: move to
+`jcedrik/canary@v0.3`.
 
 ## Scope
 
