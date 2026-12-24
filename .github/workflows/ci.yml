@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    # Full version tags only. The Action's moving minor tag (v0.3) points at a
+    # commit that is already published, so it must not start a second upload.
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
     branches: [main]
 
@@ -81,8 +83,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the check below needs the history of main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: The tag must be this version, on a commit that is on main
+        run: python tools/check_release_tag.py "$GITHUB_REF_NAME"
       - run: pip install build && python -m build
       - uses: pypa/gh-action-pypi-publish@release/v1
