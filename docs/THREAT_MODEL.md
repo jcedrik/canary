@@ -150,7 +150,7 @@ Known and not fixed, besides the open rows above:
 
 ## 4. Did we do a good job?
 
-Checks that back this model, all run on the 0.2.1 code:
+Checks that back this model, all run on the 0.3.0 code:
 
 ```bash
 python -m pytest tests/test_threat_model.py -q       # every "verified" row, and this document's references

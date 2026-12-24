@@ -219,11 +219,10 @@ Or by hand:
 
 `canary-mcp` runs canary as a [Model Context Protocol](https://modelcontextprotocol.io)
 server over stdio, so a coding agent (Claude Code, Cursor, VS Code and any
-other MCP client) can scan the code it writes while it writes it. Not on PyPI
-yet: install from a clone until the next release.
+other MCP client) can scan the code it writes while it writes it.
 
 ```bash
-pip install -e ".[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays dependency-free
+pip install "canary-sast[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays dependency-free
 ```
 
 | Tool | What it does |

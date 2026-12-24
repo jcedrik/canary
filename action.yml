@@ -1,6 +1,6 @@
 # Reusable GitHub Action.
 #
-#   - uses: jcedrik/canary@v0.2
+#   - uses: jcedrik/canary@v0.3
 #     with:
 #       path: .
 #       fail-on: high

@@ -32,6 +32,9 @@ the CHANGELOG.
 | 0.3.x | yes |
 | < 0.3 | no |
 
+The Action tag `v0.2` stays on 0.2.1 and gets no more fixes: move to
+`jcedrik/canary@v0.3`.
+
 ## Scope
 
 Trusted: the person or workflow author who runs canary and chooses its
