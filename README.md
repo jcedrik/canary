@@ -200,7 +200,7 @@ jobs:
       actions: read  # only needed in private repositories
     steps:
       - uses: actions/checkout@v4
-      - uses: jcedrik/canary@v0.2
+      - uses: jcedrik/canary@v0.3
         with:
           path: .
           fail-on: high
@@ -219,11 +219,10 @@ Or by hand:
 
 `canary-mcp` runs canary as a [Model Context Protocol](https://modelcontextprotocol.io)
 server over stdio, so a coding agent (Claude Code, Cursor, VS Code and any
-other MCP client) can scan the code it writes while it writes it. Not on PyPI
-yet: install from a clone until the next release.
+other MCP client) can scan the code it writes while it writes it.
 
 ```bash
-pip install -e ".[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays dependency-free
+pip install "canary-sast[mcp]"   # Python 3.10+; adds the MCP SDK, core canary stays dependency-free
 ```
 
 | Tool | What it does |
@@ -428,7 +427,7 @@ done
 - [x] `--baseline` for accepted findings (0.2)
 - [x] Detectors for agent tool exposure (0.2)
 - [ ] KQL export so findings land in Microsoft Sentinel
-- [x] MCP server so coding agents can scan as they write (unreleased, `canary-mcp`)
+- [x] MCP server so coding agents can scan as they write (0.3, `canary-mcp`)
 - [ ] Taint tracking across function boundaries
 - [ ] Detector for system prompt leakage (LLM07)
 

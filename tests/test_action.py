@@ -93,7 +93,7 @@ DEFAULTS = {
     "sarif-file": "canary.sarif",
     "min": "info",
     "fail-on": "high",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "upload-sarif": "true",
 }
 PAYLOADS = [

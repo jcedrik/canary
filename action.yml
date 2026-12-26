@@ -1,6 +1,6 @@
 # Reusable GitHub Action.
 #
-#   - uses: jcedrik/canary@v0.2
+#   - uses: jcedrik/canary@v0.3
 #     with:
 #       path: .
 #       fail-on: high
@@ -42,7 +42,7 @@ inputs:
   version:
     description: "canary-sast version to install from PyPI (or 'source' to use this checkout)"
     required: false
-    default: "0.2.1"
+    default: "0.3.0"
 
 outputs:
   sarif-file:
